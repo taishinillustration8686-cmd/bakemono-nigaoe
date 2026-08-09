@@ -1,0 +1,2253 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>圧倒的にバケモノ似顔絵</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Space+Grotesk:wght@400;700&family=M+PLUS+Rounded+1c:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #050505;
+    --bg2: #0d0d0d;
+    --bg3: #080010;
+    --pink: #ff2d9b;
+    --blood: #cc0011;
+    --purple: #b535f6;
+    --yellow: #f5c518;
+    --cyan: #00ffe0;
+    --slime: #39ff14;
+    --text: #f0ede8;
+    --text-dim: #666;
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--pink); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--purple); }
+
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* LOADING SCREEN */
+  #loading-screen {
+    position: fixed;
+    inset: 0;
+    background: #000;
+    z-index: 99999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.8s ease, visibility 0.8s ease;
+  }
+  #loading-screen.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .loader-eye {
+    width: 80px;
+    height: 80px;
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    background: #ff2d9b;
+    position: relative;
+    animation: eyeBlink 1.5s ease-in-out infinite, eyeGlow 1.5s ease-in-out infinite;
+    margin-bottom: 24px;
+  }
+  .loader-eye::after {
+    content: '';
+    position: absolute;
+    width: 36px;
+    height: 36px;
+    background: #000;
+    border-radius: 50%;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 0 8px #1a0030;
+  }
+  .loader-eye::before {
+    content: '';
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    background: #fff;
+    border-radius: 50%;
+    top: 28%;
+    left: 32%;
+    z-index: 1;
+  }
+  @keyframes eyeBlink {
+    0%, 40%, 100% { transform: scaleY(1); }
+    45%, 55% { transform: scaleY(0.05); }
+    60% { transform: scaleY(1); }
+  }
+  @keyframes eyeGlow {
+    0%, 100% { box-shadow: 0 0 20px rgba(255,45,155,0.6), 0 0 60px rgba(181,53,246,0.3); }
+    50% { box-shadow: 0 0 60px rgba(255,45,155,1), 0 0 120px rgba(181,53,246,0.6); }
+  }
+  .loader-text {
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: 13px;
+    letter-spacing: 0.4em;
+    color: var(--pink);
+    animation: loaderPulse 0.8s ease-in-out infinite alternate;
+  }
+  @keyframes loaderPulse {
+    from { opacity: 0.3; }
+    to { opacity: 1; }
+  }
+  .loader-drips {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 100px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-around;
+    padding: 0 20px;
+  }
+  .loader-drip {
+    width: 10px;
+    background: var(--pink);
+    border-radius: 0 0 50% 50%;
+    animation: loaderDrip 1.2s ease-in infinite;
+  }
+  @keyframes loaderDrip {
+    0% { height: 0; opacity: 1; }
+    70% { height: 60px; opacity: 1; }
+    100% { height: 60px; opacity: 0; }
+  }
+
+  /* CUSTOM CURSOR — position は JS RAF で更新、CSS transition は使わない */
+  #cursor {
+    position: fixed;
+    pointer-events: none;
+    z-index: 99998;
+    transform: translate(-50%, -50%);
+    transition: transform 0.06s ease;
+    mix-blend-mode: screen;
+    will-change: transform;
+  }
+  #cursor-dot {
+    position: fixed;
+    width: 8px;
+    height: 8px;
+    background: var(--pink);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 99999;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 12px var(--pink);
+    transition: transform 0.06s ease;
+    will-change: transform;
+  }
+  #cursor-trail {
+    position: fixed;
+    width: 24px;
+    height: 32px;
+    pointer-events: none;
+    z-index: 99997;
+    transform: translate(-50%, -50%);
+    /* position transition なし — RAF lerp で追従 */
+    will-change: transform;
+  }
+
+  /* NOISE OVERLAY */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9990;
+    opacity: 0.4;
+  }
+
+  /* SCAN LINES */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 9989;
+  }
+
+  /* NAV */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 40px;
+    background: linear-gradient(to bottom, rgba(5,5,5,0.97) 0%, transparent 100%);
+    border-bottom: 1px solid rgba(255,45,155,0.1);
+  }
+  .nav-logo {
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: 18px;
+    color: var(--pink);
+    letter-spacing: 0.08em;
+    text-decoration: none;
+    position: relative;
+    text-shadow: 0 0 20px var(--pink), 0 0 40px rgba(255,45,155,0.5);
+  }
+  .nav-logo::after {
+    content: attr(data-text);
+    position: absolute;
+    left: 2px;
+    top: 0;
+    color: var(--cyan);
+    opacity: 0;
+    animation: navGlitch 5s 2s infinite;
+  }
+  @keyframes navGlitch {
+    0%, 95%, 100% { opacity: 0; transform: none; }
+    96% { opacity: 0.7; transform: translate(-3px, 1px); clip-path: polygon(0 20%, 100% 20%, 100% 45%, 0 45%); }
+    97% { opacity: 0.7; transform: translate(3px, -1px); clip-path: polygon(0 65%, 100% 65%, 100% 80%, 0 80%); }
+    98% { opacity: 0; }
+  }
+  .nav-links { display: flex; gap: 32px; }
+  .nav-links a {
+    color: var(--text-dim);
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    transition: color 0.2s, text-shadow 0.2s;
+    position: relative;
+  }
+  .nav-links a::after {
+    content: '';
+    position: absolute;
+    bottom: -4px;
+    left: 0;
+    width: 0;
+    height: 2px;
+    background: var(--pink);
+    transition: width 0.3s ease;
+  }
+  .nav-links a:hover { color: var(--pink); text-shadow: 0 0 10px var(--pink); }
+  .nav-links a:hover::after { width: 100%; }
+
+  /* HERO */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    padding: 100px 20px 40px;
+  }
+  .hero-bg {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 70% 60% at 50% 30%, #1a0025 0%, #050505 70%);
+  }
+  .hero-bg-orbs {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(60px);
+    opacity: 0.15;
+    animation: orbFloat var(--dur, 8s) var(--delay, 0s) ease-in-out infinite alternate;
+  }
+  .orb-1 { width: 400px; height: 400px; background: var(--pink); top: -100px; left: -100px; --dur: 9s; }
+  .orb-2 { width: 300px; height: 300px; background: var(--purple); top: 50%; right: -80px; --dur: 11s; --delay: 2s; }
+  .orb-3 { width: 200px; height: 200px; background: var(--blood); bottom: 10%; left: 20%; --dur: 7s; --delay: 1s; }
+  @keyframes orbFloat {
+    from { transform: translate(0, 0) scale(1); }
+    to { transform: translate(30px, -20px) scale(1.1); }
+  }
+
+  /* Floating eyes */
+  .floating-eyes {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .f-eye {
+    position: absolute;
+    opacity: 0.06;
+    animation: floatEye var(--dur, 6s) var(--delay, 0s) ease-in-out infinite alternate;
+  }
+  @keyframes floatEye {
+    from { transform: translate(0, 0) rotate(0deg); }
+    to { transform: translate(var(--dx, 20px), var(--dy, -30px)) rotate(var(--dr, 20deg)); }
+  }
+
+  /* HERO BANNER WRAPPER — 3D tilt controlled by JS */
+  .hero-banner-wrap {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 860px;
+    perspective: 900px;
+    perspective-origin: 50% 50%;
+  }
+  .hero-banner {
+    position: relative;
+    width: 100%;
+    border-radius: 2px;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1px rgba(255,45,155,0.35),
+      0 0 60px rgba(255,45,155,0.3),
+      0 0 120px rgba(181,53,246,0.2),
+      0 30px 80px rgba(0,0,0,0.7);
+    animation: bannerFloat 6s ease-in-out infinite, heroBannerGlow 4s ease-in-out infinite alternate;
+    transform-style: preserve-3d;
+    will-change: transform;
+    transition: box-shadow 0.3s ease;
+  }
+  @keyframes bannerFloat {
+    0%, 100% { transform: translateY(0px) rotateX(0deg); }
+    25%       { transform: translateY(-8px) rotateX(1deg); }
+    50%       { transform: translateY(-14px) rotateX(0.5deg); }
+    75%       { transform: translateY(-6px) rotateX(-0.5deg); }
+  }
+  @keyframes heroBannerGlow {
+    from {
+      box-shadow:
+        0 0 0 1px rgba(255,45,155,0.3),
+        0 0 50px rgba(255,45,155,0.2),
+        0 0 120px rgba(181,53,246,0.12),
+        0 30px 80px rgba(0,0,0,0.7);
+    }
+    to {
+      box-shadow:
+        0 0 0 2px rgba(255,45,155,0.7),
+        0 0 100px rgba(255,45,155,0.55),
+        0 0 200px rgba(181,53,246,0.35),
+        0 0 80px rgba(204,0,17,0.3),
+        0 30px 80px rgba(0,0,0,0.7);
+    }
+  }
+  .hero-banner img { width: 100%; display: block; }
+
+  /* Scanline overlay */
+  .hero-banner::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 3px,
+      rgba(0,0,0,0.06) 3px,
+      rgba(0,0,0,0.06) 4px
+    );
+    pointer-events: none;
+    z-index: 2;
+    animation: scanShift 6s linear infinite;
+  }
+  @keyframes scanShift {
+    from { background-position: 0 0; }
+    to { background-position: 0 80px; }
+  }
+
+  /* Chromatic aberration glitch layers */
+  .hero-banner::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
+    animation: chromaGlitch 7s 2s infinite;
+    opacity: 0;
+    mix-blend-mode: screen;
+  }
+  @keyframes chromaGlitch {
+    0%, 91%, 100% { opacity: 0; }
+    92% {
+      opacity: 1;
+      background:
+        linear-gradient(transparent 15%, rgba(255,0,60,0.18) 15%, rgba(255,0,60,0.18) 22%, transparent 22%),
+        linear-gradient(transparent 48%, rgba(0,255,220,0.14) 48%, rgba(0,255,220,0.14) 56%, transparent 56%),
+        linear-gradient(transparent 72%, rgba(181,53,246,0.16) 72%, rgba(181,53,246,0.16) 79%, transparent 79%);
+      transform: skewX(-1.5deg) translateX(-4px);
+    }
+    93% {
+      opacity: 1;
+      background:
+        linear-gradient(transparent 25%, rgba(0,255,220,0.18) 25%, rgba(0,255,220,0.18) 33%, transparent 33%),
+        linear-gradient(transparent 60%, rgba(255,0,60,0.14) 60%, rgba(255,0,60,0.14) 67%, transparent 67%);
+      transform: skewX(1deg) translateX(5px);
+    }
+    94% { opacity: 0; transform: none; }
+    96% {
+      opacity: 1;
+      background: linear-gradient(transparent 5%, rgba(255,45,155,0.2) 5%, rgba(255,45,155,0.2) 8%, transparent 8%);
+      transform: translateX(-6px);
+    }
+    97% { opacity: 0; }
+  }
+
+  /* Hover shine sweep */
+  .banner-shine {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    background: linear-gradient(105deg,
+      transparent 40%,
+      rgba(255,255,255,0.07) 50%,
+      transparent 60%
+    );
+    opacity: 0;
+    transition: opacity 0.3s;
+    animation: shineSweep 5s 1s ease-in-out infinite;
+  }
+  @keyframes shineSweep {
+    0%, 80%, 100% { background-position: -200% 0; opacity: 0; }
+    10% { opacity: 1; }
+    60% { opacity: 0.6; background-position: 300% 0; }
+    65% { opacity: 0; }
+  }
+
+  .hero-sub {
+    position: relative;
+    z-index: 2;
+    margin-top: 48px;
+    text-align: center;
+  }
+  .hero-tagline {
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: clamp(30px, 5.5vw, 60px);
+    line-height: 1.1;
+    background: linear-gradient(135deg, var(--pink) 0%, var(--purple) 50%, var(--blood) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    position: relative;
+    filter: drop-shadow(0 0 30px rgba(255,45,155,0.4));
+    animation: taglineGlitch 6s 3s infinite;
+  }
+  .hero-tagline::before,
+  .hero-tagline::after {
+    content: attr(data-text);
+    position: absolute;
+    left: 0;
+    width: 100%;
+    background: linear-gradient(135deg, var(--cyan) 0%, var(--slime) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero-tagline::before {
+    animation: glitchTop 6s 3s infinite;
+    clip-path: polygon(0 0, 100% 0, 100% 35%, 0 35%);
+    top: -2px;
+  }
+  .hero-tagline::after {
+    animation: glitchBot 6s 3.1s infinite;
+    clip-path: polygon(0 65%, 100% 65%, 100% 100%, 0 100%);
+    top: 2px;
+  }
+  @keyframes taglineGlitch {
+    0%, 92%, 100% { transform: none; }
+    93% { transform: skewX(-2deg) translateX(-4px); }
+    94% { transform: skewX(2deg) translateX(4px); }
+    95% { transform: none; }
+    96% { transform: skewX(-1deg) translateX(-2px); }
+    97% { transform: none; }
+  }
+  @keyframes glitchTop {
+    0%, 92%, 100% { opacity: 0; transform: none; }
+    93% { opacity: 0.8; transform: translateX(5px); }
+    94% { opacity: 0.8; transform: translateX(-5px); }
+    95% { opacity: 0; }
+  }
+  @keyframes glitchBot {
+    0%, 92%, 100% { opacity: 0; transform: none; }
+    93.5% { opacity: 0.8; transform: translateX(-5px); }
+    94.5% { opacity: 0.8; transform: translateX(5px); }
+    95.5% { opacity: 0; }
+  }
+
+  .hero-desc {
+    margin-top: 24px;
+    font-size: 14px;
+    color: var(--text-dim);
+    max-width: 440px;
+    line-height: 2;
+    letter-spacing: 0.06em;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .hero-cta {
+    margin-top: 36px;
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .btn-primary {
+    padding: 14px 36px;
+    background: var(--pink);
+    color: #000;
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: 14px;
+    letter-spacing: 0.12em;
+    border: none;
+    cursor: none;
+    text-decoration: none;
+    clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 0 30px rgba(255,45,155,0.5);
+    display: inline-block;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-primary::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent 30%, rgba(255,255,255,0.2) 50%, transparent 70%);
+    transform: translateX(-100%);
+    transition: transform 0.5s ease;
+  }
+  .btn-primary:hover::before { transform: translateX(100%); }
+  .btn-primary:hover {
+    transform: translateY(-4px) scale(1.05);
+    box-shadow: 0 0 60px rgba(255,45,155,0.9), 0 8px 30px rgba(0,0,0,0.5);
+  }
+  .btn-outline {
+    padding: 14px 36px;
+    background: transparent;
+    color: var(--purple);
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: 14px;
+    letter-spacing: 0.12em;
+    border: 2px solid var(--purple);
+    cursor: none;
+    text-decoration: none;
+    clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+    transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
+    display: inline-block;
+  }
+  .btn-outline:hover {
+    background: rgba(181,53,246,0.15);
+    transform: translateY(-4px);
+    box-shadow: 0 0 40px rgba(181,53,246,0.5);
+  }
+
+  /* DRIP BAR */
+  .drip-bar {
+    position: relative;
+    width: 100%;
+    height: 80px;
+    pointer-events: none;
+    overflow: visible;
+    z-index: 5;
+  }
+  /* goo filter wrapper — drops merge organically */
+  .drip-goo {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+    filter: url('#goo-liquid');
+  }
+  .drip-bar__line {
+    position: absolute;
+    top: 0;
+    width: 100%;
+    height: 7px;
+  }
+  .drip-bar__drop {
+    position: absolute;
+    top: 6px;
+    /* teardrop: narrow at top, round at bottom */
+    border-radius: 45% 45% 55% 55% / 8% 8% 92% 92%;
+    animation: dripDrop var(--dur, 2.5s) var(--delay, 0s) cubic-bezier(0.4,0,0.8,0.6) infinite;
+  }
+  @keyframes dripDrop {
+    /* Phase 1: 細いシズクが少しずつ伸びる */
+    0% {
+      height: 0;
+      width: var(--w, 10px);
+      border-radius: 45% 45% 55% 55% / 10% 10% 90% 90%;
+      opacity: 0;
+      transform: translateX(-50%) scaleX(0.7);
+    }
+    6% { opacity: 1; transform: translateX(-50%) scaleX(0.8); }
+
+    /* Phase 2: 伸びながら膨らみ始める */
+    48% {
+      height: var(--max-h, 60px);
+      border-radius: 35% 35% 58% 58% / 5% 5% 82% 82%;
+      transform: translateX(-50%) scaleX(1.05);
+      opacity: 1;
+    }
+    /* Phase 3: 下端のしずくが膨らむ（表面張力） */
+    68% {
+      height: var(--max-h, 60px);
+      border-radius: 28% 28% 68% 68% / 4% 4% 90% 90%;
+      transform: translateX(-50%) scaleX(1.4);
+      opacity: 1;
+    }
+    /* Phase 4: 切れる直前 — 急速に縮む */
+    80% {
+      height: var(--max-h, 60px);
+      border-radius: 40% 40% 60% 60% / 8% 8% 88% 88%;
+      transform: translateX(-50%) scaleX(0.85);
+      opacity: 0.9;
+    }
+    /* Phase 5: 落下・消滅 */
+    92% {
+      height: var(--max-h, 60px);
+      opacity: 0;
+      transform: translateX(-50%) scaleX(0.7) translateY(10px);
+    }
+    100% {
+      height: 0;
+      opacity: 0;
+      border-radius: 45% 45% 55% 55% / 10% 10% 90% 90%;
+      transform: translateX(-50%) scaleX(0.7);
+    }
+  }
+
+  /* SECTION COMMON */
+  section { position: relative; }
+  .section-label {
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.35em;
+    color: var(--pink);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    text-shadow: 0 0 10px var(--pink);
+  }
+  .section-title {
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: clamp(32px, 5vw, 64px);
+    line-height: 1;
+    letter-spacing: 0.02em;
+  }
+
+  /* SCROLL REVEAL */
+  .reveal {
+    opacity: 0;
+    transform: translateY(40px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+  }
+  .reveal.in-view {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .reveal-left {
+    opacity: 0;
+    transform: translateX(-50px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+  }
+  .reveal-left.in-view { opacity: 1; transform: translateX(0); }
+  .reveal-right {
+    opacity: 0;
+    transform: translateX(50px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+  }
+  .reveal-right.in-view { opacity: 1; transform: translateX(0); }
+
+  /* ABOUT */
+  .about {
+    padding: 100px 40px 120px;
+    max-width: 1200px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 80px;
+    align-items: center;
+  }
+  @media (max-width: 768px) {
+    .about { grid-template-columns: 1fr; gap: 40px; padding: 60px 20px 80px; }
+    nav { padding: 16px 20px; }
+    .nav-links { gap: 16px; }
+    .nav-links a { font-size: 11px; }
+  }
+  .about-text p {
+    margin-top: 24px;
+    font-size: 14px;
+    line-height: 2.1;
+    color: #aaa;
+  }
+  .about-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 40px;
+  }
+  .stat-box {
+    background: var(--bg2);
+    border: 1px solid rgba(255,255,255,0.05);
+    padding: 24px 20px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  }
+  .stat-box::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px;
+    height: 100%;
+    background: var(--pink);
+  }
+  .stat-box::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 0% 50%, rgba(255,45,155,0.08) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .stat-box:hover {
+    transform: translateY(-4px);
+    border-color: rgba(255,45,155,0.3);
+    box-shadow: 0 8px 30px rgba(255,45,155,0.15);
+  }
+  .stat-box:hover::after { opacity: 1; }
+  .stat-num {
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: 40px;
+    color: var(--pink);
+    line-height: 1;
+    text-shadow: 0 0 20px rgba(255,45,155,0.5);
+  }
+  .stat-label { font-size: 11px; color: var(--text-dim); margin-top: 6px; letter-spacing: 0.12em; }
+  /* About タイトル — Dela Gothic One は固定太字なので
+     M PLUS Rounded 1c で読みやすく */
+  .about-section-title {
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+    font-weight: 900;
+    font-size: clamp(26px, 3.8vw, 48px);
+    line-height: 1.25;
+    letter-spacing: 0.04em;
+    color: var(--text);
+  }
+  .about-section-title em {
+    font-style: normal;
+    background: linear-gradient(135deg, var(--pink), var(--purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* About 画像 — 重ね配置 */
+  .about-visual { position: relative; }
+  .about-img-stack {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+  }
+  .about-img-stack img {
+    position: absolute;
+    border-radius: 2px;
+    display: block;
+  }
+  .about-img-stack .img-main {
+    width: 72%;
+    top: 0; left: 14%;
+    box-shadow: 0 0 60px rgba(255,45,155,0.3), 0 0 120px rgba(181,53,246,0.15);
+    border: 2px solid rgba(255,45,155,0.4);
+    z-index: 2;
+    transition: transform 0.3s ease;
+  }
+  .about-img-stack:hover .img-main { transform: scale(1.03); }
+  .about-img-stack .img-s1 {
+    width: 42%;
+    bottom: 4%; left: -2%;
+    transform: rotate(-7deg);
+    border: 2px solid rgba(181,53,246,0.5);
+    z-index: 3;
+    transition: transform 0.3s ease;
+  }
+  .about-img-stack:hover .img-s1 { transform: rotate(-9deg) translateY(-6px); }
+  .about-img-stack .img-s2 {
+    width: 40%;
+    bottom: 0%; right: 0%;
+    transform: rotate(6deg);
+    border: 2px solid rgba(245,197,24,0.5);
+    z-index: 1;
+    transition: transform 0.3s ease;
+  }
+  .about-img-stack:hover .img-s2 { transform: rotate(8deg) translateY(-4px); }
+
+  /* GALLERY */
+  .gallery-section {
+    padding: 60px 40px 100px;
+    background: var(--bg2);
+    position: relative;
+  }
+  @media (max-width: 768px) { .gallery-section { padding: 60px 20px 80px; } }
+  .gallery-header {
+    text-align: center;
+    margin-bottom: 60px;
+  }
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  .gallery-card {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    cursor: none;
+    background: #111;
+    border: 1px solid rgba(255,255,255,0.04);
+    transform-style: preserve-3d;
+    transition: box-shadow 0.3s ease;
+  }
+  .gallery-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.6s cubic-bezier(0.25,0.46,0.45,0.94), filter 0.4s;
+    filter: saturate(0.8) brightness(0.95);
+  }
+  .gallery-card:hover img {
+    transform: scale(1.1);
+    filter: saturate(1.2) brightness(1.05);
+  }
+  .gallery-card-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(181,53,246,0.1) 40%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.4s;
+    display: flex;
+    align-items: flex-end;
+    padding: 20px;
+  }
+  .gallery-card:hover .gallery-card-overlay { opacity: 1; }
+  .gallery-card-name {
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: 20px;
+    color: #fff;
+    text-shadow: 0 0 20px rgba(255,45,155,0.9), 0 0 40px rgba(181,53,246,0.5);
+  }
+
+  /* Scanline on gallery card */
+  .gallery-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 3px,
+      rgba(0,0,0,0.08) 3px,
+      rgba(0,0,0,0.08) 4px
+    );
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .gallery-card:hover::before { opacity: 1; }
+
+  .gallery-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 2px solid var(--pink);
+    opacity: 0;
+    transition: opacity 0.25s;
+    pointer-events: none;
+    z-index: 3;
+    box-shadow: inset 0 0 30px rgba(255,45,155,0.2);
+  }
+  .gallery-card:hover::after { opacity: 1; }
+
+  .gallery-card.featured { grid-row: span 2; aspect-ratio: unset; }
+  .gallery-card.featured img { height: 100%; }
+
+  /* LIGHTBOX */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgba(0,0,0,0.95);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: none;
+    animation: fadeIn 0.25s ease;
+    backdrop-filter: blur(12px);
+  }
+  @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+  .lightbox-inner {
+    position: relative;
+    max-width: min(90vw, 700px);
+    max-height: 90vh;
+    cursor: none;
+    animation: lightboxPop 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  @keyframes lightboxPop {
+    from { transform: scale(0.85); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .lightbox-inner img {
+    width: 100%;
+    height: auto;
+    max-height: 85vh;
+    object-fit: contain;
+    display: block;
+    border: 2px solid rgba(255,45,155,0.5);
+    box-shadow: 0 0 80px rgba(255,45,155,0.4), 0 0 160px rgba(181,53,246,0.2);
+  }
+  .lightbox-name { display: none; }
+  .lightbox-close {
+    position: absolute;
+    top: -48px; right: 0;
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 30px;
+    cursor: none;
+    font-family: 'Dela Gothic One', sans-serif;
+    opacity: 0.6;
+    transition: opacity 0.2s, color 0.2s, transform 0.2s;
+  }
+  .lightbox-close:hover { opacity: 1; color: var(--pink); transform: rotate(90deg); }
+  .lb-prev, .lb-next {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(255,45,155,0.1);
+    border: 1px solid rgba(255,45,155,0.4);
+    color: #fff;
+    font-size: 28px;
+    padding: 18px 22px;
+    cursor: none;
+    transition: background 0.2s, transform 0.2s;
+    z-index: 1001;
+  }
+  .lb-prev { left: 16px; }
+  .lb-next { right: 16px; }
+  .lb-prev:hover { background: rgba(255,45,155,0.35); transform: translateY(-50%) translateX(-3px); }
+  .lb-next:hover { background: rgba(255,45,155,0.35); transform: translateY(-50%) translateX(3px); }
+
+  /* PROCESS */
+  .process-section {
+    padding: 100px 40px 80px;
+    max-width: 960px;
+    margin: 0 auto;
+    text-align: center;
+  }
+  .process-steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+    margin-top: 60px;
+  }
+  @media (max-width: 600px) {
+    .process-steps { grid-template-columns: 1fr; }
+    .process-section { padding: 60px 20px; }
+  }
+  .step {
+    background: var(--bg2);
+    border: 1px solid rgba(255,255,255,0.05);
+    padding: 40px 28px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.3s ease, border-color 0.3s, box-shadow 0.3s;
+  }
+  .step::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--pink), var(--purple));
+    transform: scaleX(0);
+    transition: transform 0.4s ease;
+    transform-origin: left;
+  }
+  .step:hover::before { transform: scaleX(1); }
+  .step:hover {
+    transform: translateY(-8px);
+    border-color: rgba(255,45,155,0.2);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.4), 0 0 30px rgba(255,45,155,0.1);
+  }
+  .step-num {
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: 60px;
+    line-height: 1;
+    color: rgba(255,45,155,0.1);
+    position: absolute;
+    top: 10px; right: 14px;
+  }
+  .step-icon { font-size: 40px; margin-bottom: 16px; }
+  .step h3 {
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: 18px;
+    margin-bottom: 12px;
+    color: var(--pink);
+    text-shadow: 0 0 10px rgba(255,45,155,0.4);
+  }
+  .step p { font-size: 13px; color: var(--text-dim); line-height: 1.9; }
+
+  /* CONTACT */
+  .contact-section {
+    padding: 120px 40px 100px;
+    background: var(--bg);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .contact-section::before {
+    content: '';
+    position: absolute;
+    width: 700px; height: 700px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(181,53,246,0.1) 0%, transparent 70%);
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    animation: pulseGlow 4s ease-in-out infinite;
+  }
+  @keyframes pulseGlow {
+    0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.8; }
+    50% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+  }
+  .contact-desc {
+    margin-top: 20px;
+    font-size: 14px;
+    color: var(--text-dim);
+    line-height: 2;
+    position: relative;
+    z-index: 1;
+  }
+  .social-links {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    margin-top: 48px;
+    flex-wrap: wrap;
+    position: relative;
+    z-index: 1;
+  }
+  .social-btn {
+    padding: 14px 28px;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.02);
+    color: var(--text);
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: 13px;
+    letter-spacing: 0.1em;
+    cursor: none;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: border-color 0.2s, background 0.2s, color 0.2s, transform 0.2s, box-shadow 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .social-btn::before {
+    content: '';
+    position: absolute;
+    top: -100%;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(to bottom, transparent, rgba(255,45,155,0.08));
+    transition: top 0.3s ease;
+  }
+  .social-btn:hover::before { top: 0; }
+  .social-btn:hover {
+    border-color: var(--pink);
+    background: rgba(255,45,155,0.06);
+    color: var(--pink);
+    transform: translateY(-4px);
+    box-shadow: 0 8px 30px rgba(255,45,155,0.2);
+  }
+
+  /* FOOTER */
+  footer {
+    padding: 28px 40px;
+    border-top: 1px solid rgba(255,255,255,0.05);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--text-dim);
+    flex-wrap: wrap;
+    gap: 12px;
+    background: #000;
+  }
+  footer .logo-f {
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: 16px;
+    color: var(--pink);
+    text-shadow: 0 0 15px var(--pink);
+  }
+
+  /* MARQUEE */
+  .marquee-wrap {
+    overflow: hidden;
+    background: linear-gradient(90deg, var(--pink), var(--purple), var(--blood), var(--pink));
+    background-size: 300% 100%;
+    animation: marqueeGradient 8s linear infinite;
+    padding: 12px 0;
+    white-space: nowrap;
+    position: relative;
+  }
+  @keyframes marqueeGradient {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 300% 50%; }
+  }
+  .marquee-wrap-2 {
+    overflow: hidden;
+    background: var(--bg2);
+    border-top: 1px solid rgba(255,45,155,0.2);
+    border-bottom: 1px solid rgba(255,45,155,0.2);
+    padding: 10px 0;
+    white-space: nowrap;
+  }
+  .marquee-track {
+    display: inline-flex;
+    animation: marquee 20s linear infinite;
+  }
+  .marquee-track-r {
+    display: inline-flex;
+    animation: marqueeR 22s linear infinite;
+  }
+  .marquee-item {
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: 14px;
+    letter-spacing: 0.2em;
+    color: #000;
+    padding: 0 28px;
+  }
+  .marquee-item-2 {
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    color: var(--text-dim);
+    padding: 0 24px;
+  }
+  .marquee-item-2 span { color: var(--pink); }
+  @keyframes marquee { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+  @keyframes marqueeR { from { transform: translateX(-50%) } to { transform: translateX(0) } }
+
+  /* CLICK SPLATTER */
+  .splatter {
+    position: fixed;
+    pointer-events: none;
+    z-index: 99000;
+    transform-origin: center center;
+    animation: bloodSplat 0.85s ease-out forwards;
+  }
+  @keyframes bloodSplat {
+    0%   { transform: translate(-50%, -50%) scale(0) rotate(var(--rot)); opacity: 1; }
+    25%  { transform: translate(-50%, -50%) scale(1.15) rotate(var(--rot)); opacity: 0.95; }
+    60%  { transform: translate(-50%, -50%) scale(1) rotate(var(--rot)); opacity: 0.7; }
+    100% { transform: translate(-50%, -50%) scale(1.1) rotate(var(--rot)); opacity: 0; }
+  }
+
+  /* SECTION separator BIG DRIP */
+  .big-drip-sep {
+    position: relative;
+    height: 120px;
+    overflow: visible;
+    pointer-events: none;
+    background: transparent;
+  }
+
+  /* HORROR BG GRID */
+  .horror-grid {
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,45,155,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,45,155,0.015) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* SCROLL PROGRESS */
+  #scroll-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--blood), var(--pink), var(--purple));
+    z-index: 99999;
+    transition: width 0.1s ease;
+    box-shadow: 0 0 10px var(--pink);
+  }
+
+  /* BACK TO TOP */
+  #back-top {
+    position: fixed;
+    bottom: 32px;
+    right: 32px;
+    z-index: 500;
+    width: 48px;
+    height: 48px;
+    background: rgba(255,45,155,0.1);
+    border: 1px solid rgba(255,45,155,0.4);
+    color: var(--pink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    cursor: none;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.3s, transform 0.3s, background 0.2s;
+    text-decoration: none;
+  }
+  #back-top.visible { opacity: 1; transform: translateY(0); }
+  #back-top:hover { background: rgba(255,45,155,0.25); box-shadow: 0 0 20px rgba(255,45,155,0.3); }
+
+  /* FLOATING SKULLS / BATS */
+  .ambient-float {
+    position: fixed;
+    pointer-events: none;
+    z-index: 1;
+    font-size: 22px;
+    opacity: 0.04;
+    animation: ambientDrift var(--dur, 15s) var(--delay, 0s) linear infinite;
+  }
+  @keyframes ambientDrift {
+    0% { transform: translate(0, 100vh) rotate(0deg); opacity: 0; }
+    5% { opacity: 0.06; }
+    95% { opacity: 0.04; }
+    100% { transform: translate(var(--dx, 50px), -120px) rotate(360deg); opacity: 0; }
+  }
+
+  /* =============================================
+     HAMBURGER NAV
+  ============================================= */
+  .nav-hamburger {
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 6px;
+    z-index: 201;
+    position: relative;
+  }
+  .nav-hamburger span {
+    display: block;
+    width: 26px;
+    height: 2px;
+    background: var(--pink);
+    border-radius: 2px;
+    transition: transform 0.35s ease, opacity 0.25s ease;
+    box-shadow: 0 0 6px var(--pink);
+  }
+  .nav-hamburger.open span:nth-child(1) { transform: translateY(8px) rotate(45deg); }
+  .nav-hamburger.open span:nth-child(2) { opacity: 0; transform: scaleX(0); }
+  .nav-hamburger.open span:nth-child(3) { transform: translateY(-8px) rotate(-45deg); }
+
+  /* =============================================
+     RESPONSIVE — タブレット (max 900px)
+  ============================================= */
+  @media (max-width: 900px) {
+    .about {
+      gap: 48px;
+      padding: 80px 32px 80px;
+    }
+    .process-steps { gap: 16px; }
+    .gallery-grid { gap: 12px; }
+  }
+
+  /* =============================================
+     RESPONSIVE — モバイル (max 768px)
+  ============================================= */
+  @media (max-width: 768px) {
+    /* カーソル非表示 */
+    body { cursor: auto; }
+    #cursor, #cursor-dot, #cursor-trail { display: none !important; }
+
+    /* NAV — ハンバーガー */
+    nav { padding: 14px 20px; }
+    .nav-hamburger { display: flex; }
+    .nav-links {
+      position: fixed;
+      inset: 0;
+      background: rgba(5,5,5,0.97);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 36px;
+      transform: translateX(100%);
+      transition: transform 0.4s cubic-bezier(0.4,0,0.2,1);
+      z-index: 200;
+    }
+    .nav-links.open { transform: translateX(0); }
+    .nav-links a {
+      font-size: 22px;
+      letter-spacing: 0.2em;
+      color: var(--text);
+    }
+    .nav-links a:hover { color: var(--pink); }
+    .nav-links a::after { display: none; }
+
+    /* HERO */
+    .hero { padding: 90px 16px 60px; }
+    .hero-sub { margin-top: 28px; }
+    .hero-desc { font-size: 13px; max-width: 100%; padding: 0 4px; }
+    .hero-cta { gap: 10px; }
+    .btn-primary, .btn-outline {
+      padding: 12px 24px;
+      font-size: 13px;
+    }
+
+    /* ABOUT */
+    .about { grid-template-columns: 1fr; gap: 32px; padding: 60px 20px 60px; }
+    .about-imgs { max-width: 380px; margin: 0 auto; }
+    .about-stats { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .stat-num { font-size: 32px; }
+
+    /* GALLERY */
+    .gallery-section { padding: 50px 14px 70px; }
+    .gallery-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .gallery-header { margin-bottom: 36px; }
+    .section-title { font-size: clamp(26px, 8vw, 48px); }
+
+    /* LIGHTBOX */
+    .lb-prev { left: 6px; padding: 12px 14px; font-size: 22px; }
+    .lb-next { right: 6px; padding: 12px 14px; font-size: 22px; }
+    .lightbox-inner { max-width: 95vw; }
+    .lightbox-close { top: -40px; font-size: 24px; }
+
+    /* PROCESS */
+    .process-section { padding: 60px 20px 60px; }
+    .process-steps { grid-template-columns: 1fr; gap: 14px; }
+    .step { padding: 28px 20px; }
+
+    /* CONTACT */
+    .contact-section { padding: 80px 20px 70px; }
+    .contact-section::before { width: 300px; height: 300px; }
+    .social-links { gap: 10px; }
+    .social-btn { padding: 12px 20px; font-size: 12px; }
+
+    /* FOOTER */
+    footer {
+      padding: 24px 20px;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    /* MARQUEE */
+    .marquee-item { font-size: 12px; padding: 0 18px; }
+    .marquee-item-2 { font-size: 11px; padding: 0 16px; }
+
+    /* BACK TO TOP */
+    #back-top { bottom: 20px; right: 16px; width: 40px; height: 40px; font-size: 16px; }
+
+    /* DRIP BAR — モバイルでは高さを抑える */
+    .drip-bar { height: 50px; }
+
+    /* ローディング画面 */
+    .loader-eye { width: 60px; height: 60px; }
+  }
+
+  /* =============================================
+     RESPONSIVE — 小さいスマホ (max 480px)
+  ============================================= */
+  @media (max-width: 480px) {
+    .hero-banner-wrap { border-radius: 2px; }
+    .about-stats { gap: 8px; }
+    .stat-num { font-size: 28px; }
+    .gallery-grid { gap: 6px; }
+    /* ギャラリーカード: 2列維持 */
+  }
+
+  /* =============================================
+     タッチデバイスでホバー無効化
+  ============================================= */
+  @media (hover: none) {
+    /* ホバー演出はタッチでは不要 */
+    .gallery-card:hover img { transform: none; filter: saturate(0.8) brightness(0.95); }
+    .gallery-card:hover::after { opacity: 0; }
+    .gallery-card:hover .gallery-card-overlay { opacity: 0; }
+    .step:hover { transform: none; }
+    .step:hover::before { transform: scaleX(0); }
+    .stat-box:hover { transform: none; box-shadow: none; }
+    /* タップで overlay 表示 */
+    .gallery-card:active .gallery-card-overlay { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SVG GOO FILTER — liquid merge effect for drips -->
+<svg style="position:fixed;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <defs>
+    <!-- Main goo: drops merge when close together -->
+    <filter id="goo-liquid" x="-20%" y="-20%" width="140%" height="200%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="blur"/>
+      <feColorMatrix in="blur" mode="matrix"
+        values="1 0 0 0 0
+                0 1 0 0 0
+                0 0 1 0 0
+                0 0 0 22 -10"
+        result="goo"/>
+      <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
+    </filter>
+    <!-- Distortion filter for banner glitch -->
+    <filter id="banner-distort">
+      <feTurbulence type="turbulence" baseFrequency="0.02 0.08" numOctaves="2" seed="3" result="noise">
+        <animate attributeName="seed" values="1;5;2;8;3" dur="8s" repeatCount="indefinite"/>
+      </feTurbulence>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="0" xChannelSelector="R" yChannelSelector="G" result="distorted">
+        <animate attributeName="scale" values="0;0;0;0;0;0;0;0;8;0;0;0;0" dur="7s" repeatCount="indefinite"/>
+      </feDisplacementMap>
+    </filter>
+  </defs>
+</svg>
+
+<!-- LOADING SCREEN -->
+<div id="loading-screen">
+  <div class="loader-eye"></div>
+  <div class="loader-text">L O A D I N G . . .</div>
+  <div class="loader-drips" id="loader-drips"></div>
+</div>
+
+<!-- SCROLL PROGRESS -->
+<div id="scroll-progress"></div>
+
+<!-- HORROR GRID BG -->
+<div class="horror-grid"></div>
+
+<!-- CUSTOM CURSOR -->
+<div id="cursor">
+  <svg width="28" height="36" viewBox="0 0 28 36">
+    <defs>
+      <radialGradient id="cg" cx="40%" cy="30%">
+        <stop offset="0%" stop-color="#ff6bc7"/>
+        <stop offset="100%" stop-color="#ff2d9b"/>
+      </radialGradient>
+    </defs>
+    <ellipse cx="14" cy="12" rx="12" ry="11" fill="url(#cg)" opacity="0.9"/>
+    <path d="M 8 20 Q 14 36 14 36 Q 14 36 20 20 Z" fill="#ff2d9b" opacity="0.85"/>
+    <circle cx="11" cy="12" r="4" fill="#000" opacity="0.8"/>
+    <circle cx="10" cy="10" r="1.5" fill="#fff" opacity="0.9"/>
+  </svg>
+</div>
+<div id="cursor-trail">
+  <svg width="24" height="32" viewBox="0 0 24 32" opacity="0.3">
+    <path d="M 4 18 Q 12 32 12 32 Q 12 32 20 18 Q 12 6 4 18 Z" fill="#b535f6"/>
+  </svg>
+</div>
+<div id="cursor-dot"></div>
+
+<!-- BACK TO TOP -->
+<a href="#" id="back-top">↑</a>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-logo" data-text="バケモノ似顔絵">バケモノ似顔絵</a>
+  <button class="nav-hamburger" id="nav-hamburger" aria-label="メニュー">
+    <span></span><span></span><span></span>
+  </button>
+  <div class="nav-links" id="nav-links">
+    <a href="#gallery" class="nav-close-trigger">作品</a>
+    <a href="#about"   class="nav-close-trigger">ABOUT</a>
+    <a href="#process" class="nav-close-trigger">依頼方法</a>
+    <a href="#contact" class="nav-close-trigger">CONTACT</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero" id="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-bg-orbs">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+  <div class="floating-eyes" id="floating-eyes"></div>
+  <div class="hero-banner-wrap" id="hero-banner-wrap">
+    <div class="hero-banner" id="hero-banner" style="filter: url('#banner-distort')">
+      <img src="uploads/hero_banner.jpg" alt="圧倒的にバケモノ似顔絵">
+      <div class="banner-shine"></div>
+    </div>
+  </div>
+  <div class="hero-sub">
+    <p class="hero-tagline" data-text="似顔絵を、バケモノに。">似顔絵を、バケモノに。</p>
+    <p class="hero-desc">あなたの顔を、圧倒的にバケモノへと変貌させる唯一無二の似顔絵アート。<br>怪物的な個性をあなただけの一枚に。</p>
+    <div class="hero-cta">
+      <a href="#gallery" class="btn-primary">作品を見る</a>
+      <a href="#contact" class="btn-outline">依頼する</a>
+    </div>
+  </div>
+
+  <!-- Drip bottom of hero -->
+  <div class="drip-bar" id="hero-drips" style="position:absolute;bottom:-2px;left:0;right:0;z-index:10;">
+    <div class="drip-bar__line" style="background:linear-gradient(90deg, transparent, #ff2d9b 20%, #b535f6 50%, #ff2d9b 80%, transparent);"></div>
+  </div>
+</section>
+
+<!-- MARQUEE 1 -->
+<div class="marquee-wrap">
+  <div class="marquee-track">
+    <span class="marquee-item">バケモノ似顔絵</span>
+    <span class="marquee-item">✦ MONSTER PORTRAIT ✦</span>
+    <span class="marquee-item">圧倒的に</span>
+    <span class="marquee-item">👁 UNIQUE ART 👁</span>
+    <span class="marquee-item">バケモノ似顔絵</span>
+    <span class="marquee-item">✦ MONSTER PORTRAIT ✦</span>
+    <span class="marquee-item">圧倒的に</span>
+    <span class="marquee-item">👁 UNIQUE ART 👁</span>
+    <span class="marquee-item">バケモノ似顔絵</span>
+    <span class="marquee-item">✦ MONSTER PORTRAIT ✦</span>
+    <span class="marquee-item">圧倒的に</span>
+    <span class="marquee-item">👁 UNIQUE ART 👁</span>
+    <span class="marquee-item">バケモノ似顔絵</span>
+    <span class="marquee-item">✦ MONSTER PORTRAIT ✦</span>
+    <span class="marquee-item">圧倒的に</span>
+    <span class="marquee-item">👁 UNIQUE ART 👁</span>
+  </div>
+</div>
+
+<!-- MARQUEE 2 (reverse) -->
+<div class="marquee-wrap-2">
+  <div class="marquee-track-r">
+    <span class="marquee-item-2">🩸 HORROR <span>×</span> POP</span>
+    <span class="marquee-item-2">👾 あなたの怪物を解放する</span>
+    <span class="marquee-item-2">🩸 DARK & UNIQUE</span>
+    <span class="marquee-item-2">💀 ONLY ONE IN THE WORLD</span>
+    <span class="marquee-item-2">🩸 HORROR <span>×</span> POP</span>
+    <span class="marquee-item-2">👾 あなたの怪物を解放する</span>
+    <span class="marquee-item-2">🩸 DARK & UNIQUE</span>
+    <span class="marquee-item-2">💀 ONLY ONE IN THE WORLD</span>
+    <span class="marquee-item-2">🩸 HORROR <span>×</span> POP</span>
+    <span class="marquee-item-2">👾 あなたの怪物を解放する</span>
+    <span class="marquee-item-2">🩸 DARK & UNIQUE</span>
+    <span class="marquee-item-2">💀 ONLY ONE IN THE WORLD</span>
+  </div>
+</div>
+
+<!-- ABOUT -->
+<section id="about">
+  <!-- drip top from previous section -->
+  <div class="drip-bar" id="about-drips-top" style="margin-top:-4px;">
+    <div class="drip-bar__line" style="background:linear-gradient(90deg, transparent, #0d0d0d 15%, #0d0d0d 85%, transparent);"></div>
+  </div>
+  <div class="about">
+    <div class="about-text reveal-left">
+      <p class="section-label">— about</p>
+      <h2 class="about-section-title">バケモノを<br><em>生み出す者</em></h2>
+      <p>あなたの顔写真を送るだけ。その人だけの「バケモノ」として、世界に一枚だけの似顔絵に昇華させます。</p>
+      <p>ダークでポップ、唯一無二のスタイルで、鬼・宇宙人・怪物・妖怪——あなたの中に眠る獣を解放します。</p>
+      <div class="about-stats">
+        <div class="stat-box reveal" style="transition-delay:0.1s">
+          <div class="stat-num" data-count="100">0</div>
+          <div class="stat-label">WORKS +</div>
+        </div>
+        <div class="stat-box reveal" style="transition-delay:0.2s">
+          <div class="stat-num">∞</div>
+          <div class="stat-label">UNIQUENESS</div>
+        </div>
+        <div class="stat-box reveal" style="transition-delay:0.3s">
+          <div class="stat-num">SNS</div>
+          <div class="stat-label">DELIVERY</div>
+        </div>
+        <div class="stat-box reveal" style="transition-delay:0.4s">
+          <div class="stat-num">DM</div>
+          <div class="stat-label">REQUEST OK</div>
+        </div>
+      </div>
+    </div>
+    <div class="about-visual reveal-right">
+      <div class="about-img-stack">
+        <img class="img-main" src="uploads/work_01.jpg" alt="">
+        <img class="img-s1" src="uploads/work_02.jpg" alt="">
+        <img class="img-s2" src="uploads/work_03.jpg" alt="">
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- GALLERY -->
+<section id="gallery" class="gallery-section">
+  <!-- Drip separator top -->
+  <div class="drip-bar" id="gallery-drips-top" style="position:absolute;top:-2px;left:0;right:0;z-index:5;">
+    <div class="drip-bar__line" style="background:linear-gradient(90deg, transparent, #ff2d9b 25%, #b535f6 50%, #cc0011 75%, transparent);"></div>
+  </div>
+
+  <div class="gallery-header reveal">
+    <p class="section-label">— works</p>
+    <h2 class="section-title">バケモノたちの<br>ギャラリー</h2>
+  </div>
+  <!-- Gallery grid — JS で生成 -->
+  <div class="gallery-grid" id="gallery-grid"></div>
+
+  <!-- Lightbox -->
+  <div id="lightbox" class="lightbox" style="display:none" aria-hidden="true">
+    <button class="lb-prev" id="lb-prev">‹</button>
+    <div class="lightbox-inner" id="lightbox-inner">
+      <button class="lightbox-close" id="lb-close">✕</button>
+      <img id="lb-img" src="" alt="">
+    </div>
+    <button class="lb-next" id="lb-next">›</button>
+  </div>
+
+  <!-- Drip bottom of gallery -->
+  <div class="drip-bar" id="gallery-drips-bottom" style="position:absolute;bottom:-2px;left:0;right:0;z-index:5;">
+    <div class="drip-bar__line" style="background:linear-gradient(90deg, transparent, #080008 20%, #080008 80%, transparent);"></div>
+  </div>
+</section>
+
+<!-- PROCESS -->
+<section id="process" class="process-section">
+  <p class="section-label reveal">— how to order</p>
+  <h2 class="section-title reveal">依頼方法</h2>
+  <div class="process-steps">
+    <div class="step reveal" style="transition-delay:0.1s">
+      <div class="step-num">01</div>
+      <div class="step-icon">📸</div>
+      <h3>写真を送る</h3>
+      <p>SNSのDMまたは連絡先に、顔がはっきり写った写真を送ってください。正面・横顔・斜め、なんでもOK。</p>
+    </div>
+    <div class="step reveal" style="transition-delay:0.25s">
+      <div class="step-num">02</div>
+      <div class="step-icon">👾</div>
+      <h3>バケモノ化</h3>
+      <p>あなたの個性・雰囲気・オーラを読み取り、唯一無二のバケモノへと変貌させます。</p>
+    </div>
+    <div class="step reveal" style="transition-delay:0.4s">
+      <div class="step-num">03</div>
+      <div class="step-icon">✨</div>
+      <h3>納品</h3>
+      <p>完成したバケモノ似顔絵をデジタルデータでお届け。SNSアイコンや各種用途にご使用いただけます。</p>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="contact" class="contact-section">
+  <!-- drip top -->
+  <div class="drip-bar" id="contact-drips" style="position:absolute;top:-2px;left:0;right:0;pointer-events:none;">
+    <div class="drip-bar__line" style="background:linear-gradient(90deg, transparent, #b535f6 30%, #ff2d9b 50%, #b535f6 70%, transparent);"></div>
+  </div>
+
+  <div class="reveal">
+    <p class="section-label">— contact</p>
+    <h2 class="section-title">あなたを<br>バケモノにする</h2>
+    <p class="contact-desc">依頼・お問い合わせはSNSのDMからどうぞ。<br>アイコン用、プレゼント用、何でもご相談ください。</p>
+  </div>
+  <div class="social-links reveal" style="transition-delay:0.2s">
+    <a href="https://x.com/t_8686__" target="_blank" class="social-btn">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.73-8.835L1.254 2.25H8.08l4.253 5.622zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+      X (Twitter)
+    </a>
+    <a href="https://www.instagram.com/t_8686_?igsh=MWEyNXAyeGh6YnhyNg%3D%3D&utm_source=qr" target="_blank" class="social-btn">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+      Instagram
+    </a>
+    <a href="https://www.facebook.com/profile.php?id=61552568708960" target="_blank" class="social-btn">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+      Facebook
+    </a>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <span class="logo-f">バケモノ似顔絵</span>
+  <span>© 2024 圧倒的にバケモノ似顔絵. All rights reserved.</span>
+</footer>
+
+<!-- GALLERY — vanilla JS, React/Babel 不要 -->
+<script>
+(function() {
+  const works = [
+    { src: 'uploads/work_01.jpg' },
+    { src: 'uploads/work_02.jpg' },
+    { src: 'uploads/work_03.jpg' },
+    { src: 'uploads/work_04.jpg' },
+    { src: 'uploads/work_05.jpg' },
+    { src: 'uploads/work_06.jpg' },
+    { src: 'uploads/work_07.jpg' },
+    { src: 'uploads/work_08.gif' },
+    { src: 'uploads/work_09.jpg' },
+    { src: 'uploads/work_10.jpg' },
+    { src: 'uploads/work_11.jpg' },
+    { src: 'uploads/work_12.gif' },
+    { src: 'uploads/work_13.gif' },
+    { src: 'uploads/work_14.jpg' },
+    { src: 'uploads/work_15.JPG' },
+  ];
+
+  // ── グリッド構築 ──
+  const grid = document.getElementById('gallery-grid');
+  if (!grid) return;
+
+  works.forEach((w, i) => {
+    const card = document.createElement('div');
+    card.className = 'gallery-card reveal';
+    card.style.transitionDelay = (i % 4) * 0.08 + 's';
+
+    const img = document.createElement('img');
+    img.src     = w.src;
+    img.alt     = '';
+    img.loading = 'lazy';
+
+    const overlay = document.createElement('div');
+    overlay.className = 'gallery-card-overlay';
+
+    card.appendChild(img);
+    card.appendChild(overlay);
+
+    // 3D tilt
+    card.addEventListener('mousemove', (e) => {
+      const r = card.getBoundingClientRect();
+      const x = (e.clientX - r.left)  / r.width  - 0.5;
+      const y = (e.clientY - r.top)   / r.height - 0.5;
+      card.style.transition = 'box-shadow 0.2s';
+      card.style.transform  = `perspective(600px) rotateY(${x*14}deg) rotateX(${-y*14}deg) scale(1.04)`;
+    });
+    card.addEventListener('mouseleave', () => {
+      card.style.transition = 'transform 0.5s ease, box-shadow 0.3s';
+      card.style.transform  = 'perspective(600px) rotateY(0deg) rotateX(0deg) scale(1)';
+    });
+
+    card.addEventListener('click', () => openLB(i));
+    grid.appendChild(card);
+  });
+
+  // ── ライトボックス ──
+  let cur = 0;
+  const lb      = document.getElementById('lightbox');
+  const lbImg   = document.getElementById('lb-img');
+  const lbInner = document.getElementById('lightbox-inner');
+
+  function openLB(idx) {
+    cur = idx;
+    lbImg.src = works[cur].src;
+    lbImg.alt = '';
+    lb.style.display = 'flex';
+    lb.setAttribute('aria-hidden', 'false');
+  }
+  function closeLB() {
+    lb.style.display = 'none';
+    lb.setAttribute('aria-hidden', 'true');
+  }
+  function moveLB(dir) {
+    cur = (cur + dir + works.length) % works.length;
+    // 切り替えアニメ
+    lbImg.style.opacity = '0';
+    setTimeout(() => {
+      lbImg.src = works[cur].src;
+      lbImg.alt = '';
+      lbImg.style.opacity = '1';
+    }, 150);
+  }
+
+  document.getElementById('lb-close').addEventListener('click', closeLB);
+  document.getElementById('lb-prev').addEventListener('click', (e) => { e.stopPropagation(); moveLB(-1); });
+  document.getElementById('lb-next').addEventListener('click', (e) => { e.stopPropagation(); moveLB(+1); });
+  lb.addEventListener('click', closeLB);
+  lbInner.addEventListener('click', (e) => e.stopPropagation());
+
+  document.addEventListener('keydown', (e) => {
+    if (lb.style.display === 'none') return;
+    if (e.key === 'Escape')      closeLB();
+    if (e.key === 'ArrowLeft')   moveLB(-1);
+    if (e.key === 'ArrowRight')  moveLB(+1);
+  });
+
+  // lbImg のフェード遷移に transition を付ける
+  lbImg.style.transition = 'opacity 0.15s ease';
+
+  // ── スクロール reveal をカードにも適用 ──
+  // メインの reveal observer が後から走るのでここで追加登録
+  window.__galleryCards = Array.from(grid.querySelectorAll('.gallery-card'));
+})();
+</script>
+
+<script>
+// ========================
+// HAMBURGER MENU
+// ========================
+(function() {
+  const btn   = document.getElementById('nav-hamburger');
+  const links = document.getElementById('nav-links');
+  if (!btn || !links) return;
+
+  function close() {
+    btn.classList.remove('open');
+    links.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  btn.addEventListener('click', () => {
+    const isOpen = links.classList.toggle('open');
+    btn.classList.toggle('open', isOpen);
+    document.body.style.overflow = isOpen ? 'hidden' : '';
+  });
+
+  // リンククリックで閉じる
+  document.querySelectorAll('.nav-close-trigger').forEach(a => {
+    a.addEventListener('click', close);
+  });
+
+  // オーバーレイ外タップで閉じる
+  links.addEventListener('click', (e) => {
+    if (e.target === links) close();
+  });
+})();
+
+// ========================
+// LOADING SCREEN
+// ========================
+(function() {
+  const screen = document.getElementById('loading-screen');
+  const dripsEl = document.getElementById('loader-drips');
+  const colors = ['#ff2d9b','#b535f6','#cc0011','#ff2d9b','#b535f6'];
+  for (let i = 0; i < 18; i++) {
+    const d = document.createElement('div');
+    d.className = 'loader-drip';
+    d.style.background = colors[i % colors.length];
+    d.style.animationDelay = (Math.random() * 1.2) + 's';
+    d.style.animationDuration = (0.9 + Math.random() * 0.5) + 's';
+    d.style.width = (7 + Math.random() * 8) + 'px';
+    dripsEl.appendChild(d);
+  }
+
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      screen.classList.add('hidden');
+    }, 1200);
+  });
+  // Fallback
+  setTimeout(() => screen.classList.add('hidden'), 3500);
+})();
+
+// ========================
+// CUSTOM CURSOR — RAF ループで遅延ゼロ追従
+// ========================
+(function() {
+  const cursor = document.getElementById('cursor');
+  const dot    = document.getElementById('cursor-dot');
+  const trail  = document.getElementById('cursor-trail');
+
+  // 現在のマウス座標（イベントで即更新）
+  let mouseX = window.innerWidth / 2;
+  let mouseY = window.innerHeight / 2;
+  // トレイルは lerp で遅れて追う
+  let trailX = mouseX;
+  let trailY = mouseY;
+  // クリック時のスケール
+  let dotScale = 1;
+  let cursorScale = 1;
+
+  document.addEventListener('mousemove', (e) => {
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+  }, { passive: true });
+
+  document.addEventListener('mousedown', () => { dotScale = 1.6; cursorScale = 0.8; });
+  document.addEventListener('mouseup',   () => { dotScale = 1.0; cursorScale = 1.0; });
+
+  function rafLoop() {
+    // ドット・本体：即座に追従（transform で position を指定）
+    cursor.style.transform = `translate(calc(${mouseX}px - 50%), calc(${mouseY}px - 50%)) scale(${cursorScale})`;
+    dot.style.transform    = `translate(calc(${mouseX}px - 50%), calc(${mouseY}px - 50%)) scale(${dotScale})`;
+
+    // トレイル：lerp 0.18 でなめらかに遅れる
+    trailX += (mouseX - trailX) * 0.18;
+    trailY += (mouseY - trailY) * 0.18;
+    trail.style.transform = `translate(calc(${trailX}px - 50%), calc(${trailY}px - 50%))`;
+
+    requestAnimationFrame(rafLoop);
+  }
+
+  // CSS の left/top を使わないので初期値は 0 のまま OK
+  cursor.style.left = '0';
+  cursor.style.top  = '0';
+  dot.style.left    = '0';
+  dot.style.top     = '0';
+  trail.style.left  = '0';
+  trail.style.top   = '0';
+
+  requestAnimationFrame(rafLoop);
+})();
+
+// ========================
+// CLICK SPLATTER (blood SVG)
+// ========================
+const BLOOD_SVG_PATH1 = "M96.442 64.111c21.371-29.062 73.19-32.504 93.143 25.418a1938.59 1938.59 0 0010.52 30.754c2.256 6.431 4.901 15.129 8.041 24.192 22.114 63.761 58.34 62.283 98.652 13.929 19.052-22.846 26.665-47.257 57.116-58.727 37.074-13.964 75.032 10.133 80.917 45.948 7.667 46.686-21.935 56.918-52.95 74.837-9.712 5.611-20.563 12.405-30.207 19.899-14.583 11.333-26.413 24.275-27.403 37.174-2.601 33.865 106.693 55.345 146.24 77.473 55.074 25.954 30.69 95.31-17.87 95.717-13.34.114-26.876-5.579-40.588-16.622l-95.601-84.595c-6.189-5.571-14.528-5.232-19.668-.806-9.37 8.079 16.311 68.16 18.293 77.134 7.792 35.295-39.561 58.689-53.004 4.865-9.959-39.859-43.217-88.087-63.23-40.615l-3.669 11.615c-6.154 19.489-10.2 51.638-34.11 55.723-20.47 3.495-40.141-18.434-32.374-38.452 8.722-18.605 28.897-46.724 20.826-67.056-1.768-4.456-5.839-8.755-9.628-11.592-16.194-12.117-33.607-6.053-51.448-4.889-12.022.783-21.387-.106-28.718-2.954-23.123-8.979-28.536-33.32-19.641-51.242 15.839-31.899 46.467-14.311 73.769-25.073 61.998-24.425 14.306-81.036-9.142-109.524C94.89 122.567 73.31 95.563 96.442 64.111zm281.605 207.143c15.282-6.569 30.142-11.863 44.304-15.071 13.482-3.054 29.637-4.643 42.541-1.159 27.07 7.312 31.357 41.596 9.737 52.021-7.195 3.471-16.419 3.873-25.334-1.047-5.95-3.287-12.106-9.061-19.264-13.81-16.915-11.223-31.836-18.222-51.984-20.934zM246.343 142.088c-3.263-22.458-4.99-43.908-4.217-63.706.735-18.843 4.345-40.697 13.495-56.47 19.193-33.093 65.887-26.636 71.992 5.537 2.031 10.708-.694 23.004-10.328 33.014-6.43 6.686-16.215 12.758-24.999 20.512-20.761 18.328-35.257 35.523-45.943 61.113zm-135.63 77.55c-12.799-10.629-25.551-19.91-38.227-26.997-12.066-6.745-27.113-12.844-40.475-13.153-28.032-.651-41.847 31.018-24.064 47.136 5.92 5.367 14.65 8.364 24.596 6.167 6.639-1.464 14.178-5.264 22.382-7.792 19.403-5.974 35.697-8.464 55.788-5.361zM353.814 466.71c12.18 0 22.052 9.872 22.052 22.051 0 12.178-9.872 22.052-22.052 22.052s-22.052-9.874-22.052-22.052c0-12.179 9.872-22.051 22.052-22.051zm-110.623-.534c5.118 0 9.271 4.149 9.271 9.269 0 5.118-4.153 9.27-9.271 9.27-5.12 0-9.269-4.152-9.269-9.27a9.268 9.268 0 019.269-9.269zM68.895 383.4c7.445 0 13.482 6.037 13.482 13.485 0 7.444-6.037 13.481-13.482 13.481-7.447 0-13.484-6.037-13.484-13.481 0-7.448 6.037-13.485 13.484-13.485z";
+const BLOOD_SVG_PATH2 = "M261.072 46.043c-6.587-9.972 13.959-37.969 29.136-33.919-12.869 8.157-22.613 21.26-29.136 33.919zM61.719 299.999c-1.974 10.534 24.737 26.518 35.87 17.894-13.471-2.265-26.08-9.701-35.87-17.894zm-50.74-84.56c-5.321-8.057 11.274-30.673 23.535-27.403-10.837 6.406-18.694 16.994-23.535 27.403zM478.39 289.56c5.622-11.708-7.466-28.693-23.532-27.403 11.591 5.636 18.694 15.321 23.532 27.403zm-83.637-99.809c23.001 2.695 42.588-34.11 28.742-51.73-1.206 24.381-14.959 37.982-28.742 51.73zm-275.346-67.417c-17.389.483-22.616-46.444-4.301-54.61-5.497 17.373-3.556 37.64 4.301 54.61z";
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#lb-overlay, #hamburger-menu, .nav-links')) return;
+  const size = 80 + Math.random() * 80;
+  const rot = Math.floor(Math.random() * 360);
+  const splatter = document.createElement('div');
+  splatter.className = 'splatter';
+  splatter.style.cssText = `left:${e.clientX}px;top:${e.clientY}px;width:${size}px;height:${size * (510.813/512)}px;--rot:${rot}deg;`;
+  splatter.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" shape-rendering="geometricPrecision" fill-rule="evenodd" clip-rule="evenodd" viewBox="0 0 512 510.813" width="${size}" height="${size * (510.813/512)}">
+    <path fill="#cc0011" d="${BLOOD_SVG_PATH1}"/>
+    <path fill="#ff4444" fill-rule="nonzero" d="${BLOOD_SVG_PATH2}"/>
+  </svg>`;
+  document.body.appendChild(splatter);
+  setTimeout(() => splatter.remove(), 900);
+});
+
+// ========================
+// DRIP GENERATOR — goo filter + teardrop physics
+// ========================
+function generateDrips(barEl, colors, count) {
+  if (!barEl) return;
+  barEl.style.overflow = 'visible';
+
+  // The line div already in barEl gets its bg color from inline style
+  // We create a goo wrapper for the drops only
+  const lineEl = barEl.querySelector('.drip-bar__line');
+  const lineColor = lineEl ? getComputedStyle(lineEl).background : colors[0];
+
+  // goo wrapper — same bg as line so drops visually emerge from it
+  const gooWrap = document.createElement('div');
+  gooWrap.className = 'drip-goo';
+  barEl.appendChild(gooWrap);
+
+  // Re-add the line inside the goo wrapper so it blends with drops
+  const lineClone = lineEl ? lineEl.cloneNode(true) : document.createElement('div');
+  lineClone.className = 'drip-bar__line';
+  if (lineEl) lineClone.style.cssText = lineEl.style.cssText;
+  gooWrap.appendChild(lineClone);
+
+  for (let i = 0; i < count; i++) {
+    const drop = document.createElement('div');
+    drop.className = 'drip-bar__drop';
+
+    // Distribute more naturally — cluster slightly
+    const x = 2 + (i / count) * 96 + (Math.random() - 0.5) * (80 / count);
+    // Vary width: thin stem drops to fat ones
+    const w = 6 + Math.random() * 16;
+    // Max height varies a lot for organic look
+    const maxH = 25 + Math.random() * 75;
+    // Duration: slower for thick drops (gravity / surface tension)
+    const dur = (1.8 + (w / 22) * 2 + Math.random() * 1.5).toFixed(2);
+    // Stagger so all don't fall at once
+    const delay = (Math.random() * parseFloat(dur) * 1.5).toFixed(2);
+    const color = colors[Math.floor(Math.random() * colors.length)];
+
+    drop.style.cssText = `
+      --max-h: ${maxH}px;
+      --w: ${w}px;
+      left: ${x}%;
+      width: ${w}px;
+      transform: translateX(-50%);
+      background: ${color};
+      animation-duration: ${dur}s;
+      animation-delay: -${delay}s;
+      animation-name: dripDrop;
+      animation-timing-function: cubic-bezier(0.4,0,0.8,0.6);
+      animation-iteration-count: infinite;
+    `;
+    gooWrap.appendChild(drop);
+  }
+}
+
+// Init all drip bars
+const pinkPurple = ['#ff2d9b','#b535f6','#cc0011','#ff2d9b','#9b00ff'];
+const darkPurple = ['#1a0028','#0d0d0d','#1a0028'];
+const purplePink = ['#b535f6','#ff2d9b','#9b00ff','#cc0011'];
+
+generateDrips(document.getElementById('hero-drips'), pinkPurple, 22);
+generateDrips(document.getElementById('about-drips-top'), darkPurple, 16);
+generateDrips(document.getElementById('gallery-drips-top'), pinkPurple, 24);
+generateDrips(document.getElementById('gallery-drips-bottom'), darkPurple, 18);
+generateDrips(document.getElementById('contact-drips'), purplePink, 20);
+
+// ========================
+// FLOATING EYES IN HERO
+// ========================
+(function() {
+  const container = document.getElementById('floating-eyes');
+  const eyeData = [
+    { emoji: '👁', size: 40 }, { emoji: '👁', size: 28 },
+    { emoji: '💀', size: 36 }, { emoji: '🦇', size: 30 },
+    { emoji: '👁', size: 50 }, { emoji: '🩸', size: 24 },
+    { emoji: '💀', size: 32 }, { emoji: '👁', size: 34 },
+  ];
+  eyeData.forEach((d, i) => {
+    const el = document.createElement('div');
+    el.className = 'f-eye';
+    el.textContent = d.emoji;
+    el.style.fontSize = d.size + 'px';
+    el.style.left = (5 + Math.random() * 90) + '%';
+    el.style.top = (5 + Math.random() * 90) + '%';
+    el.style.setProperty('--dur', (5 + Math.random() * 8) + 's');
+    el.style.setProperty('--delay', (Math.random() * 4) + 's');
+    el.style.setProperty('--dx', ((Math.random() - 0.5) * 60) + 'px');
+    el.style.setProperty('--dy', ((Math.random() - 0.5) * 40) + 'px');
+    el.style.setProperty('--dr', ((Math.random() - 0.5) * 30) + 'deg');
+    container.appendChild(el);
+  });
+})();
+
+// ========================
+// AMBIENT FLOATING ELEMENTS
+// ========================
+(function() {
+  const emojis = ['🦇','💀','🩸','👁','💀','🦇'];
+  emojis.forEach((emoji, i) => {
+    const el = document.createElement('div');
+    el.className = 'ambient-float';
+    el.textContent = emoji;
+    el.style.left = (5 + Math.random() * 90) + '%';
+    el.style.setProperty('--dur', (12 + Math.random() * 10) + 's');
+    el.style.setProperty('--delay', (Math.random() * 12) + 's');
+    el.style.setProperty('--dx', ((Math.random() - 0.5) * 200) + 'px');
+    document.body.appendChild(el);
+  });
+})();
+
+// ========================
+// SCROLL REVEAL
+// ========================
+(function() {
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('in-view');
+      }
+    });
+  }, { threshold: 0.08 });
+
+  // 静的要素
+  document.querySelectorAll('.reveal, .reveal-left, .reveal-right').forEach(el => {
+    observer.observe(el);
+  });
+
+  // ギャラリーカードは JS で動的生成されるので少し待ってから登録
+  setTimeout(() => {
+    document.querySelectorAll('#gallery-grid .gallery-card').forEach(el => {
+      observer.observe(el);
+    });
+  }, 100);
+})();
+
+// ========================
+// COUNTER ANIMATION
+// ========================
+(function() {
+  const countEls = document.querySelectorAll('[data-count]');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      const el = entry.target;
+      const target = parseInt(el.dataset.count);
+      const dur = 1500;
+      const start = performance.now();
+      const tick = (now) => {
+        const progress = Math.min((now - start) / dur, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        el.textContent = Math.floor(eased * target) + '+';
+        if (progress < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      observer.unobserve(el);
+    });
+  }, { threshold: 0.5 });
+  countEls.forEach(el => observer.observe(el));
+})();
+
+// ========================
+// SCROLL PROGRESS BAR
+// ========================
+(function() {
+  const bar = document.getElementById('scroll-progress');
+  window.addEventListener('scroll', () => {
+    const total = document.documentElement.scrollHeight - window.innerHeight;
+    const pct = (window.scrollY / total) * 100;
+    bar.style.width = pct + '%';
+  });
+})();
+
+// ========================
+// BACK TO TOP BUTTON
+// ========================
+(function() {
+  const btn = document.getElementById('back-top');
+  window.addEventListener('scroll', () => {
+    if (window.scrollY > 400) btn.classList.add('visible');
+    else btn.classList.remove('visible');
+  });
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+})();
+
+// ========================
+// HERO PARALLAX + BANNER 3D TILT
+// ========================
+(function() {
+  const orbs = document.querySelectorAll('.orb');
+  window.addEventListener('scroll', () => {
+    const scrolled = window.scrollY;
+    orbs.forEach((orb, i) => {
+      const speed = 0.2 + i * 0.1;
+      orb.style.transform = `translateY(${scrolled * speed}px)`;
+    });
+  });
+})();
+
+(function() {
+  const banner  = document.getElementById('hero-banner');
+  const heroSec = document.getElementById('hero');
+  if (!banner || !heroSec) return;
+
+  let floatAnimId = null;
+  let isHovering = false;
+  let targetRX = 0, targetRY = 0, currentRX = 0, currentRY = 0;
+
+  // Smooth lerp toward target rotation
+  function lerpBanner() {
+    currentRX += (targetRX - currentRX) * 0.18;
+    currentRY += (targetRY - currentRY) * 0.18;
+    if (!isHovering && Math.abs(currentRX) < 0.01 && Math.abs(currentRY) < 0.01) {
+      cancelAnimationFrame(floatAnimId);
+      floatAnimId = null;
+      banner.style.transform = '';
+      return;
+    }
+    // Combine with floating: floating is handled via CSS animation on .hero-banner
+    // We override only on mouse move to add tilt
+    banner.style.transform = `perspective(900px) rotateX(${currentRX}deg) rotateY(${currentRY}deg)`;
+    floatAnimId = requestAnimationFrame(lerpBanner);
+  }
+
+  heroSec.addEventListener('mousemove', (e) => {
+    isHovering = true;
+    const rect = heroSec.getBoundingClientRect();
+    // Normalize -1 to 1 from center
+    const nx = (e.clientX - rect.left  - rect.width  / 2) / (rect.width  / 2);
+    const ny = (e.clientY - rect.top   - rect.height / 2) / (rect.height / 2);
+    // Max tilt ±8 deg on Y, ±5 deg on X
+    targetRY = nx * 8;
+    targetRX = -ny * 5;
+    if (!floatAnimId) floatAnimId = requestAnimationFrame(lerpBanner);
+  });
+
+  heroSec.addEventListener('mouseleave', () => {
+    isHovering = false;
+    targetRX = 0; targetRY = 0;
+    // Pause CSS float anim temporarily then restore
+    banner.style.animationPlayState = 'paused';
+    if (!floatAnimId) floatAnimId = requestAnimationFrame(lerpBanner);
+    setTimeout(() => {
+      banner.style.animationPlayState = '';
+    }, 600);
+  });
+})();
+
+// ========================
+// TWEAKS (original compatibility)
+// ========================
+const TWEAK_DEFAULTS = {
+  "accentColor": "#ff2d9b",
+  "bgDark": "#050505",
+  "showMarquee": true
+};
+let tweaks = {...TWEAK_DEFAULTS};
+function applyTweaks() {
+  document.documentElement.style.setProperty('--pink', tweaks.accentColor);
+  document.documentElement.style.setProperty('--bg', tweaks.bgDark);
+  const mq = document.querySelector('.marquee-wrap');
+  if (mq) mq.style.display = tweaks.showMarquee ? '' : 'none';
+}
+applyTweaks();
+
+let tweakPanel = null;
+function buildTweakPanel() {
+  const panel = document.createElement('div');
+  panel.id = 'tweak-panel';
+  panel.style.cssText = `
+    position:fixed;bottom:24px;right:24px;z-index:10000;
+    background:#0d0d0d;border:1px solid rgba(255,45,155,0.5);
+    padding:20px 24px;min-width:220px;
+    font-family:'M PLUS Rounded 1c',sans-serif;
+    box-shadow:0 0 40px rgba(255,45,155,0.25);display:none;
+  `;
+  panel.innerHTML = `
+    <div style="font-family:'Dela Gothic One',sans-serif;font-size:13px;letter-spacing:0.15em;color:#ff2d9b;margin-bottom:16px;text-shadow:0 0 10px #ff2d9b;">TWEAKS</div>
+    <label style="font-size:12px;color:#666;display:block;margin-bottom:6px;">アクセントカラー</label>
+    <input id="tw-color" type="color" value="${tweaks.accentColor}" style="width:100%;height:36px;border:none;background:none;cursor:pointer;margin-bottom:16px;">
+    <label style="font-size:12px;color:#666;display:block;margin-bottom:6px;">背景色</label>
+    <input id="tw-bg" type="color" value="${tweaks.bgDark}" style="width:100%;height:36px;border:none;background:none;cursor:pointer;margin-bottom:16px;">
+    <label style="font-size:12px;color:#666;display:flex;align-items:center;gap:8px;cursor:pointer;">
+      <input id="tw-marquee" type="checkbox" ${tweaks.showMarquee ? 'checked' : ''}>
+      マーキー表示
+    </label>
+  `;
+  document.body.appendChild(panel);
+  panel.querySelector('#tw-color').addEventListener('input', e => {
+    tweaks.accentColor = e.target.value; applyTweaks();
+    window.parent.postMessage({type:'__edit_mode_set_keys', edits: tweaks}, '*');
+  });
+  panel.querySelector('#tw-bg').addEventListener('input', e => {
+    tweaks.bgDark = e.target.value; applyTweaks();
+    window.parent.postMessage({type:'__edit_mode_set_keys', edits: tweaks}, '*');
+  });
+  panel.querySelector('#tw-marquee').addEventListener('change', e => {
+    tweaks.showMarquee = e.target.checked; applyTweaks();
+    window.parent.postMessage({type:'__edit_mode_set_keys', edits: tweaks}, '*');
+  });
+  return panel;
+}
+
+window.addEventListener('message', e => {
+  if (e.data?.type === '__activate_edit_mode') {
+    if (!tweakPanel) tweakPanel = buildTweakPanel();
+    tweakPanel.style.display = 'block';
+  }
+  if (e.data?.type === '__deactivate_edit_mode') {
+    if (tweakPanel) tweakPanel.style.display = 'none';
+  }
+});
+window.parent.postMessage({type:'__edit_mode_available'}, '*');
+</script>
+
+</body>
+</html>
