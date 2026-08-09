@@ -826,7 +826,8 @@
     transform-style: preserve-3d;
     transition: box-shadow 0.3s ease;
   }
-  .gallery-card img {
+  .gallery-card img,
+  .gallery-card video {
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -834,7 +835,8 @@
     transition: transform 0.6s cubic-bezier(0.25,0.46,0.45,0.94), filter 0.4s;
     filter: saturate(0.8) brightness(0.95);
   }
-  .gallery-card:hover img {
+  .gallery-card:hover img,
+  .gallery-card:hover video {
     transform: scale(1.1);
     filter: saturate(1.2) brightness(1.05);
   }
@@ -889,7 +891,8 @@
   .gallery-card:hover::after { opacity: 1; }
 
   .gallery-card.featured { grid-row: span 2; aspect-ratio: unset; }
-  .gallery-card.featured img { height: 100%; }
+  .gallery-card.featured img,
+  .gallery-card.featured video { height: 100%; }
 
   /* LIGHTBOX */
   .lightbox {
@@ -916,7 +919,8 @@
     from { transform: scale(0.85); opacity: 0; }
     to { transform: scale(1); opacity: 1; }
   }
-  .lightbox-inner img {
+  .lightbox-inner img,
+  .lightbox-inner video {
     width: 100%;
     height: auto;
     max-height: 85vh;
@@ -1504,7 +1508,7 @@
   <div class="floating-eyes" id="floating-eyes"></div>
   <div class="hero-banner-wrap" id="hero-banner-wrap">
     <div class="hero-banner" id="hero-banner" style="filter: url('#banner-distort')">
-      <img src="uploads/hero_banner.jpg" alt="圧倒的にバケモノ似顔絵">
+      <img src="assets/hero_banner.webp" alt="圧倒的にバケモノ似顔絵" width="1280" height="360" fetchpriority="high" decoding="async">
       <div class="banner-shine"></div>
     </div>
   </div>
@@ -1596,9 +1600,9 @@
     </div>
     <div class="about-visual reveal-right">
       <div class="about-img-stack">
-        <img class="img-main" src="uploads/work_01.jpg" alt="">
-        <img class="img-s1" src="uploads/work_02.jpg" alt="">
-        <img class="img-s2" src="uploads/work_03.jpg" alt="">
+        <img class="img-main" src="assets/work_01_thumb.webp" alt="" loading="lazy" decoding="async">
+        <img class="img-s1" src="assets/work_02_thumb.webp" alt="" loading="lazy" decoding="async">
+        <img class="img-s2" src="assets/work_03_thumb.webp" alt="" loading="lazy" decoding="async">
       </div>
     </div>
   </div>
@@ -1624,6 +1628,7 @@
     <div class="lightbox-inner" id="lightbox-inner">
       <button class="lightbox-close" id="lb-close">✕</button>
       <img id="lb-img" src="" alt="">
+      <video id="lb-video" style="display:none" autoplay muted loop playsinline></video>
     </div>
     <button class="lb-next" id="lb-next">›</button>
   </div>
@@ -1697,23 +1702,41 @@
 <!-- GALLERY — vanilla JS, React/Babel 不要 -->
 <script>
 (function() {
+  // t:'img' = 静止画（一覧はthumb・拡大はfull）/ t:'vid' = 動画（元GIFを軽量化したもの）
+  const img = n => ({ t:'img', thumb:`assets/${n}_thumb.webp`, full:`assets/${n}.webp` });
+  const vid = n => ({ t:'vid', poster:`assets/${n}_poster.webp`,
+                      webm:`assets/${n}.webm`, mp4:`assets/${n}.mp4` });
+
   const works = [
-    { src: 'uploads/work_01.jpg' },
-    { src: 'uploads/work_02.jpg' },
-    { src: 'uploads/work_03.jpg' },
-    { src: 'uploads/work_04.jpg' },
-    { src: 'uploads/work_05.jpg' },
-    { src: 'uploads/work_06.jpg' },
-    { src: 'uploads/work_07.jpg' },
-    { src: 'uploads/work_08.gif' },
-    { src: 'uploads/work_09.jpg' },
-    { src: 'uploads/work_10.jpg' },
-    { src: 'uploads/work_11.jpg' },
-    { src: 'uploads/work_12.gif' },
-    { src: 'uploads/work_13.gif' },
-    { src: 'uploads/work_14.jpg' },
-    { src: 'uploads/work_15.JPG' },
+    img('work_01'), img('work_02'), img('work_03'), img('work_04'),
+    img('work_05'), img('work_06'), img('work_07'), vid('work_08'),
+    img('work_09'), img('work_10'), img('work_11'), vid('work_12'),
+    vid('work_13'), img('work_14'), img('work_15'),
+    // ── 新規追加 ──
+    img('work_16'), img('work_17'), img('work_18'), vid('work_19'),
   ];
+
+  // 静止画 / 動画をまとめて生成する。full=true でライトボックス用の高解像度
+  function makeMedia(w, full) {
+    if (w.t === 'vid') {
+      const v = document.createElement('video');
+      v.poster = w.poster;
+      v.muted = true; v.loop = true; v.playsInline = true;
+      v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+      // 一覧では preload='none' にして、画面に入るまで通信を発生させない
+      v.preload = full ? 'auto' : 'none';
+      [['webm','video/webm'], ['mp4','video/mp4']].forEach(([k, type]) => {
+        const s = document.createElement('source');
+        s.src = w[k]; s.type = type;
+        v.appendChild(s);
+      });
+      return v;
+    }
+    const im = document.createElement('img');
+    im.src = full ? w.full : w.thumb;
+    im.alt = ''; im.loading = 'lazy'; im.decoding = 'async';
+    return im;
+  }
 
   // ── グリッド構築 ──
   const grid = document.getElementById('gallery-grid');
@@ -1724,15 +1747,12 @@
     card.className = 'gallery-card reveal';
     card.style.transitionDelay = (i % 4) * 0.08 + 's';
 
-    const img = document.createElement('img');
-    img.src     = w.src;
-    img.alt     = '';
-    img.loading = 'lazy';
+    const media = makeMedia(w, false);
 
     const overlay = document.createElement('div');
     overlay.className = 'gallery-card-overlay';
 
-    card.appendChild(img);
+    card.appendChild(media);
     card.appendChild(overlay);
 
     // 3D tilt
@@ -1752,31 +1772,70 @@
     grid.appendChild(card);
   });
 
+  // ── 動画は画面内に入ったときだけ再生する（通信量とCPUの節約） ──
+  if ('IntersectionObserver' in window) {
+    const vo = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) e.target.play().catch(() => {});
+        else e.target.pause();
+      });
+    }, { rootMargin: '150px' });
+    grid.querySelectorAll('video').forEach(v => vo.observe(v));
+  } else {
+    grid.querySelectorAll('video').forEach(v => { v.autoplay = true; v.play().catch(() => {}); });
+  }
+
   // ── ライトボックス ──
   let cur = 0;
   const lb      = document.getElementById('lightbox');
   const lbImg   = document.getElementById('lb-img');
+  const lbVideo = document.getElementById('lb-video');
   const lbInner = document.getElementById('lightbox-inner');
+
+  // 現在の作品を静止画 / 動画に応じて表示し分ける
+  function renderLB() {
+    const w = works[cur];
+    if (w.t === 'vid') {
+      lbImg.style.display   = 'none';
+      lbVideo.style.display = 'block';
+      lbVideo.poster = w.poster;
+      lbVideo.innerHTML = '';
+      [['webm','video/webm'], ['mp4','video/mp4']].forEach(([k, type]) => {
+        const s = document.createElement('source');
+        s.src = w[k]; s.type = type;
+        lbVideo.appendChild(s);
+      });
+      lbVideo.load();
+      lbVideo.play().catch(() => {});
+    } else {
+      lbVideo.pause();
+      lbVideo.style.display = 'none';
+      lbImg.style.display   = 'block';
+      lbImg.src = w.full;
+      lbImg.alt = '';
+    }
+  }
 
   function openLB(idx) {
     cur = idx;
-    lbImg.src = works[cur].src;
-    lbImg.alt = '';
+    renderLB();
     lb.style.display = 'flex';
     lb.setAttribute('aria-hidden', 'false');
   }
   function closeLB() {
+    lbVideo.pause();
     lb.style.display = 'none';
     lb.setAttribute('aria-hidden', 'true');
   }
   function moveLB(dir) {
     cur = (cur + dir + works.length) % works.length;
     // 切り替えアニメ
-    lbImg.style.opacity = '0';
+    lbImg.style.opacity   = '0';
+    lbVideo.style.opacity = '0';
     setTimeout(() => {
-      lbImg.src = works[cur].src;
-      lbImg.alt = '';
-      lbImg.style.opacity = '1';
+      renderLB();
+      lbImg.style.opacity   = '1';
+      lbVideo.style.opacity = '1';
     }, 150);
   }
 
@@ -1794,7 +1853,8 @@
   });
 
   // lbImg のフェード遷移に transition を付ける
-  lbImg.style.transition = 'opacity 0.15s ease';
+  lbImg.style.transition   = 'opacity 0.15s ease';
+  lbVideo.style.transition = 'opacity 0.15s ease';
 
   // ── スクロール reveal をカードにも適用 ──
   // メインの reveal observer が後から走るのでここで追加登録
