@@ -29,11 +29,18 @@
   ::-webkit-scrollbar-thumb:hover { background: var(--purple); }
 
   html { scroll-behavior: smooth; }
+  /* body だけに指定してもhtml側にスクロールが漏れるため両方に指定する。
+     clip はスクロール領域を作らないので、position:sticky等を壊さない */
+  html {
+    overflow-x: hidden;
+    overflow-x: clip;
+  }
   body {
     background: var(--bg);
     color: var(--text);
     font-family: 'M PLUS Rounded 1c', sans-serif;
     overflow-x: hidden;
+    overflow-x: clip;
     cursor: none;
   }
 
@@ -258,7 +265,8 @@
     justify-content: center;
     position: relative;
     overflow: hidden;
-    padding: 100px 20px 40px;
+    /* バナーを画面幅いっぱいに出すため左右のpaddingは持たせない */
+    padding: 88px 0 48px;
   }
   .hero-bg {
     position: absolute;
@@ -303,53 +311,34 @@
   }
 
   /* HERO BANNER WRAPPER — 3D tilt controlled by JS */
+  /* ヒーローバナーは画面幅いっぱいのフルブリード帯として見せる */
   .hero-banner-wrap {
     position: relative;
     z-index: 2;
     width: 100%;
-    max-width: 860px;
-    perspective: 900px;
-    perspective-origin: 50% 50%;
   }
   .hero-banner {
     position: relative;
     width: 100%;
-    border-radius: 2px;
     overflow: hidden;
-    box-shadow:
-      0 0 0 1px rgba(255,45,155,0.35),
-      0 0 60px rgba(255,45,155,0.3),
-      0 0 120px rgba(181,53,246,0.2),
-      0 30px 80px rgba(0,0,0,0.7);
-    animation: bannerFloat 6s ease-in-out infinite, heroBannerGlow 4s ease-in-out infinite alternate;
-    transform-style: preserve-3d;
-    will-change: transform;
-    transition: box-shadow 0.3s ease;
-  }
-  @keyframes bannerFloat {
-    0%, 100% { transform: translateY(0px) rotateX(0deg); }
-    25%       { transform: translateY(-8px) rotateX(1deg); }
-    50%       { transform: translateY(-14px) rotateX(0.5deg); }
-    75%       { transform: translateY(-6px) rotateX(-0.5deg); }
+    /* 画面端に線が出ないよう、枠は上下だけに引く */
+    border-top: 1px solid rgba(255,45,155,0.45);
+    border-bottom: 1px solid rgba(255,45,155,0.45);
+    animation: heroBannerGlow 5s ease-in-out infinite alternate;
+    will-change: filter;
   }
   @keyframes heroBannerGlow {
     from {
-      box-shadow:
-        0 0 0 1px rgba(255,45,155,0.3),
-        0 0 50px rgba(255,45,155,0.2),
-        0 0 120px rgba(181,53,246,0.12),
-        0 30px 80px rgba(0,0,0,0.7);
+      box-shadow: 0 0 60px rgba(255,45,155,0.22), 0 0 140px rgba(181,53,246,0.14);
     }
     to {
-      box-shadow:
-        0 0 0 2px rgba(255,45,155,0.7),
-        0 0 100px rgba(255,45,155,0.55),
-        0 0 200px rgba(181,53,246,0.35),
-        0 0 80px rgba(204,0,17,0.3),
-        0 30px 80px rgba(0,0,0,0.7);
+      box-shadow: 0 0 110px rgba(255,45,155,0.5), 0 0 220px rgba(181,53,246,0.3),
+                  0 0 90px rgba(204,0,17,0.22);
     }
   }
-  .hero-banner img { width: 100%; display: block; }
+  /* height:auto がないと画像のwidth/height属性で縦横比が崩れる */
+  .hero-banner img { width: 100%; height: auto; display: block; }
+  .hero-banner picture { display: block; }
 
   /* Scanline overlay */
   .hero-banner::before {
@@ -436,6 +425,8 @@
     z-index: 2;
     margin-top: 48px;
     text-align: center;
+    /* バナーがフル幅になったぶん、文章側で左右の余白を確保する */
+    padding: 0 20px;
   }
   .hero-tagline {
     font-family: 'Dela Gothic One', sans-serif;
@@ -495,7 +486,8 @@
     margin-top: 24px;
     font-size: 14px;
     color: var(--text-dim);
-    max-width: 440px;
+    /* 「唯一無二の似顔絵アート。」が途中で折り返さない幅を確保する */
+    max-width: 560px;
     line-height: 2;
     letter-spacing: 0.06em;
     margin-left: auto;
@@ -509,7 +501,14 @@
     justify-content: center;
   }
   .btn-primary {
-    padding: 14px 36px;
+    /* 日本語フォントは行ボックスが高く、inline-blockだと文字が下寄りになるため
+       flexで中央に揃え、line-heightを固定する */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 54px;
+    line-height: 1;
+    padding: 0 38px;
     background: var(--pink);
     color: #000;
     font-family: 'Dela Gothic One', sans-serif;
@@ -518,13 +517,15 @@
     border: none;
     cursor: none;
     text-decoration: none;
-    clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+    /* clip-pathで斜めに切ると枠線の左右が消えてしまうため、
+       要素ごと傾けて中の文字だけ戻す方式にする */
+    transform: skewX(-9deg);
     transition: transform 0.15s, box-shadow 0.15s;
     box-shadow: 0 0 30px rgba(255,45,155,0.5);
-    display: inline-block;
     position: relative;
     overflow: hidden;
   }
+  .btn-primary > span, .btn-outline > span { display: block; transform: skewX(9deg); }
   .btn-primary::before {
     content: '';
     position: absolute;
@@ -535,11 +536,16 @@
   }
   .btn-primary:hover::before { transform: translateX(100%); }
   .btn-primary:hover {
-    transform: translateY(-4px) scale(1.05);
+    transform: skewX(-9deg) translateY(-4px) scale(1.05);
     box-shadow: 0 0 60px rgba(255,45,155,0.9), 0 8px 30px rgba(0,0,0,0.5);
   }
   .btn-outline {
-    padding: 14px 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 54px;
+    line-height: 1;
+    padding: 0 38px;
     background: transparent;
     color: var(--purple);
     font-family: 'Dela Gothic One', sans-serif;
@@ -548,13 +554,12 @@
     border: 2px solid var(--purple);
     cursor: none;
     text-decoration: none;
-    clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+    transform: skewX(-9deg);
     transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
-    display: inline-block;
   }
   .btn-outline:hover {
     background: rgba(181,53,246,0.15);
-    transform: translateY(-4px);
+    transform: skewX(-9deg) translateY(-4px);
     box-shadow: 0 0 40px rgba(181,53,246,0.5);
   }
 
@@ -651,28 +656,40 @@
     letter-spacing: 0.02em;
   }
 
+  /* Dela Gothic One は400の一種類しか持たない。
+     見出しやボタンの既定の太字指定はブラウザの合成太字を招き、
+     画数の多い漢字（依頼方法・納品など）が塗り潰れてしまうため400に固定する */
+  .loader-text, .nav-logo, .hero-tagline, .section-label, .section-title,
+  .stat-num, .gallery-card-name, .step-num, .step h3,
+  footer .logo-f, .marquee-item, .marquee-item-2,
+  .btn-primary, .btn-outline {
+    font-weight: 400;
+  }
+
   /* SCROLL REVEAL */
   .reveal {
     opacity: 0;
     transform: translateY(40px);
     transition: opacity 0.8s ease, transform 0.8s ease;
   }
+  /* translateY(0) を残すと要素がGPUレイヤーに乗ったままになり、
+     文字のアンチエイリアスが崩れて二重に滲む。none に戻して解除する */
   .reveal.in-view {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
   .reveal-left {
     opacity: 0;
     transform: translateX(-50px);
     transition: opacity 0.8s ease, transform 0.8s ease;
   }
-  .reveal-left.in-view { opacity: 1; transform: translateX(0); }
+  .reveal-left.in-view { opacity: 1; transform: none; }
   .reveal-right {
     opacity: 0;
     transform: translateX(50px);
     transition: opacity 0.8s ease, transform 0.8s ease;
   }
-  .reveal-right.in-view { opacity: 1; transform: translateX(0); }
+  .reveal-right.in-view { opacity: 1; transform: none; }
 
   /* ABOUT */
   .about {
@@ -781,7 +798,8 @@
   .about-img-stack:hover .img-main { transform: scale(1.03); }
   .about-img-stack .img-s1 {
     width: 42%;
-    bottom: 4%; left: -2%;
+    /* 傾けたぶん角が外へ出るので、左右に少し内側の余白を取る */
+    bottom: 4%; left: 1%;
     transform: rotate(-7deg);
     border: 2px solid rgba(181,53,246,0.5);
     z-index: 3;
@@ -790,7 +808,7 @@
   .about-img-stack:hover .img-s1 { transform: rotate(-9deg) translateY(-6px); }
   .about-img-stack .img-s2 {
     width: 40%;
-    bottom: 0%; right: 0%;
+    bottom: 0%; right: 4%;
     transform: rotate(6deg);
     border: 2px solid rgba(245,197,24,0.5);
     z-index: 1;
@@ -1010,13 +1028,39 @@
     position: absolute;
     top: 10px; right: 14px;
   }
-  .step-icon { font-size: 40px; margin-bottom: 16px; }
+  .step-icon {
+    width: 58px;
+    height: 58px;
+    margin-bottom: 22px;
+    display: grid;
+    place-items: center;
+    color: var(--pink);
+    background: rgba(255,45,155,0.07);
+    border: 1px solid rgba(255,45,155,0.28);
+    clip-path: polygon(10px 0%, 100% 0%, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0% 100%, 0% 10px);
+    transition: background 0.3s, color 0.3s, border-color 0.3s;
+  }
+  .step-icon svg {
+    width: 28px;
+    height: 28px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .step:hover .step-icon {
+    background: rgba(255,45,155,0.16);
+    border-color: rgba(255,45,155,0.65);
+    color: #ff7cc2;
+  }
   .step h3 {
     font-family: 'Dela Gothic One', sans-serif;
     font-size: 18px;
     margin-bottom: 12px;
-    color: var(--pink);
-    text-shadow: 0 0 10px rgba(255,45,155,0.4);
+    /* 18pxの小さい見出しは、色を明るくしてグローを弱めたほうが読みやすい */
+    color: #ff85c6;
+    text-shadow: 0 0 22px rgba(255,45,155,0.45);
   }
   .step p { font-size: 13px; color: var(--text-dim); line-height: 1.9; }
 
@@ -1327,8 +1371,9 @@
     .nav-links a::after { display: none; }
 
     /* HERO */
-    .hero { padding: 90px 16px 60px; }
-    .hero-sub { margin-top: 28px; }
+    /* スマホでもバナーを画面幅いっぱいに出すため左右は0のまま */
+    .hero { padding: 76px 0 56px; }
+    .hero-sub { margin-top: 28px; padding: 0 18px; }
     .hero-desc { font-size: 13px; max-width: 100%; padding: 0 4px; }
     .hero-cta { gap: 10px; }
     .btn-primary, .btn-outline {
@@ -1508,7 +1553,11 @@
   <div class="floating-eyes" id="floating-eyes"></div>
   <div class="hero-banner-wrap" id="hero-banner-wrap">
     <div class="hero-banner" id="hero-banner" style="filter: url('#banner-distort')">
-      <img src="assets/hero_banner.webp" alt="圧倒的にバケモノ似顔絵" width="1280" height="360" fetchpriority="high" decoding="async">
+      <picture>
+        <!-- スマホは縦構図に組み替えた専用画像に差し替える -->
+        <source media="(max-width: 700px)" srcset="assets/hero_banner_sp.webp" width="920" height="720">
+        <img src="assets/hero_banner.webp" alt="圧倒的にバケモノ似顔絵" width="1280" height="360" fetchpriority="high" decoding="async">
+      </picture>
       <div class="banner-shine"></div>
     </div>
   </div>
@@ -1516,8 +1565,8 @@
     <p class="hero-tagline" data-text="似顔絵を、バケモノに。">似顔絵を、バケモノに。</p>
     <p class="hero-desc">あなたの顔を、圧倒的にバケモノへと変貌させる唯一無二の似顔絵アート。<br>怪物的な個性をあなただけの一枚に。</p>
     <div class="hero-cta">
-      <a href="#gallery" class="btn-primary">作品を見る</a>
-      <a href="#contact" class="btn-outline">依頼する</a>
+      <a href="#gallery" class="btn-primary"><span>作品を見る</span></a>
+      <a href="#contact" class="btn-outline"><span>依頼する</span></a>
     </div>
   </div>
 
@@ -1646,19 +1695,28 @@
   <div class="process-steps">
     <div class="step reveal" style="transition-delay:0.1s">
       <div class="step-num">01</div>
-      <div class="step-icon">📸</div>
+      <div class="step-icon" aria-hidden="true">
+        <!-- カメラ：写真を送る -->
+        <svg viewBox="0 0 24 24"><path d="M3 7.5h3.8L8.3 5h7.4l1.5 2.5H21v11.5H3z"/><circle cx="12" cy="13" r="3.6"/></svg>
+      </div>
       <h3>写真を送る</h3>
       <p>SNSのDMまたは連絡先に、顔がはっきり写った写真を送ってください。正面・横顔・斜め、なんでもOK。</p>
     </div>
     <div class="step reveal" style="transition-delay:0.25s">
       <div class="step-num">02</div>
-      <div class="step-icon">👾</div>
+      <div class="step-icon" aria-hidden="true">
+        <!-- 牙をむいたバケモノ：バケモノ化 -->
+        <svg viewBox="0 0 24 24"><path d="M12 3.2c4.3 0 7.3 3.1 7.3 7.4 0 5.4-3 10.2-7.3 10.2s-7.3-4.8-7.3-10.2c0-4.3 3-7.4 7.3-7.4z"/><path d="M7.8 12.6l1.6 2.6 1.6-2.6 1.6 2.6 1.6-2.6 1.6 2.6"/><circle cx="9.2" cy="9.2" r="1.1"/><circle cx="14.8" cy="9.2" r="1.1"/></svg>
+      </div>
       <h3>バケモノ化</h3>
       <p>あなたの個性・雰囲気・オーラを読み取り、唯一無二のバケモノへと変貌させます。</p>
     </div>
     <div class="step reveal" style="transition-delay:0.4s">
       <div class="step-num">03</div>
-      <div class="step-icon">✨</div>
+      <div class="step-icon" aria-hidden="true">
+        <!-- きらめき：納品 -->
+        <svg viewBox="0 0 24 24"><path d="M10 2.8l1.9 5.3 5.3 1.9-5.3 1.9L10 17.2 8.1 11.9 2.8 10l5.3-1.9z"/><path d="M17.6 14.4l.9 2.5 2.5.9-2.5.9-.9 2.5-.9-2.5-2.5-.9 2.5-.9z"/></svg>
+      </div>
       <h3>納品</h3>
       <p>完成したバケモノ似顔絵をデジタルデータでお届け。SNSアイコンや各種用途にご使用いただけます。</p>
     </div>
@@ -2193,53 +2251,23 @@ generateDrips(document.getElementById('contact-drips'), purplePink, 20);
   });
 })();
 
+// バナーを画面幅いっぱいにしたため、傾ける演出に代えて
+// スクロール量に応じたゆるやかなズームで奥行きを出す
 (function() {
-  const banner  = document.getElementById('hero-banner');
-  const heroSec = document.getElementById('hero');
-  if (!banner || !heroSec) return;
+  const img = document.querySelector('.hero-banner img');
+  if (!img || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  let floatAnimId = null;
-  let isHovering = false;
-  let targetRX = 0, targetRY = 0, currentRX = 0, currentRY = 0;
-
-  // Smooth lerp toward target rotation
-  function lerpBanner() {
-    currentRX += (targetRX - currentRX) * 0.18;
-    currentRY += (targetRY - currentRY) * 0.18;
-    if (!isHovering && Math.abs(currentRX) < 0.01 && Math.abs(currentRY) < 0.01) {
-      cancelAnimationFrame(floatAnimId);
-      floatAnimId = null;
-      banner.style.transform = '';
-      return;
-    }
-    // Combine with floating: floating is handled via CSS animation on .hero-banner
-    // We override only on mouse move to add tilt
-    banner.style.transform = `perspective(900px) rotateX(${currentRX}deg) rotateY(${currentRY}deg)`;
-    floatAnimId = requestAnimationFrame(lerpBanner);
-  }
-
-  heroSec.addEventListener('mousemove', (e) => {
-    isHovering = true;
-    const rect = heroSec.getBoundingClientRect();
-    // Normalize -1 to 1 from center
-    const nx = (e.clientX - rect.left  - rect.width  / 2) / (rect.width  / 2);
-    const ny = (e.clientY - rect.top   - rect.height / 2) / (rect.height / 2);
-    // Max tilt ±8 deg on Y, ±5 deg on X
-    targetRY = nx * 8;
-    targetRX = -ny * 5;
-    if (!floatAnimId) floatAnimId = requestAnimationFrame(lerpBanner);
-  });
-
-  heroSec.addEventListener('mouseleave', () => {
-    isHovering = false;
-    targetRX = 0; targetRY = 0;
-    // Pause CSS float anim temporarily then restore
-    banner.style.animationPlayState = 'paused';
-    if (!floatAnimId) floatAnimId = requestAnimationFrame(lerpBanner);
-    setTimeout(() => {
-      banner.style.animationPlayState = '';
-    }, 600);
-  });
+  img.style.transition = 'transform 0.2s linear';
+  let ticking = false;
+  window.addEventListener('scroll', () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      const p = Math.min(1, window.scrollY / 700);
+      img.style.transform = `scale(${(1 + p * 0.07).toFixed(4)})`;
+      ticking = false;
+    });
+  }, { passive: true });
 })();
 
 // ========================
