@@ -265,8 +265,9 @@
     justify-content: center;
     position: relative;
     overflow: hidden;
-    /* バナーを画面幅いっぱいに出すため左右のpaddingは持たせない */
-    padding: 88px 0 48px;
+    /* バナーを画面幅いっぱいに出すため左右のpaddingは持たせない。
+       下は、垂れる演出がCTAボタンに重ならないよう厚めに取る */
+    padding: 88px 0 130px;
   }
   .hero-bg {
     position: absolute;
@@ -506,14 +507,14 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 54px;
+    min-height: 58px;
     line-height: 1;
-    padding: 0 38px;
+    padding: 0 44px;
     background: var(--pink);
-    color: #000;
+    color: #0a0004;
     font-family: 'Dela Gothic One', sans-serif;
-    font-size: 14px;
-    letter-spacing: 0.12em;
+    font-size: 15px;
+    letter-spacing: 0.14em;
     border: none;
     cursor: none;
     text-decoration: none;
@@ -521,7 +522,8 @@
        要素ごと傾けて中の文字だけ戻す方式にする */
     transform: skewX(-9deg);
     transition: transform 0.15s, box-shadow 0.15s;
-    box-shadow: 0 0 30px rgba(255,45,155,0.5);
+    /* 光だけだと背景に溶けるので、暗い影を足してボタンの面を浮かせる */
+    box-shadow: 0 10px 26px rgba(0,0,0,0.6), 0 0 22px rgba(255,45,155,0.35);
     position: relative;
     overflow: hidden;
   }
@@ -543,24 +545,35 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 54px;
+    min-height: 58px;
     line-height: 1;
-    padding: 0 38px;
-    background: transparent;
-    color: var(--purple);
+    padding: 0 44px;
+    /* 暗い背景に紫文字だとほぼ読めないため、面を敷いて文字は白にする */
+    background: rgba(140,40,200,0.28);
+    color: #fff;
     font-family: 'Dela Gothic One', sans-serif;
-    font-size: 14px;
-    letter-spacing: 0.12em;
-    border: 2px solid var(--purple);
+    font-size: 15px;
+    letter-spacing: 0.14em;
+    border: 2px solid #c069ff;
     cursor: none;
     text-decoration: none;
     transform: skewX(-9deg);
     transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
+    box-shadow: 0 10px 26px rgba(0,0,0,0.55);
+    backdrop-filter: blur(3px);
   }
   .btn-outline:hover {
-    background: rgba(181,53,246,0.15);
+    background: rgba(160,55,225,0.5);
     transform: skewX(-9deg) translateY(-4px);
-    box-shadow: 0 0 40px rgba(181,53,246,0.5);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.6), 0 0 34px rgba(181,53,246,0.55);
+  }
+
+  /* 縦の狭いノートPCでは、余白を詰めてCTAボタンを最初の画面に収める */
+  @media (min-width: 701px) and (max-height: 880px) {
+    .hero { min-height: auto; padding: 76px 0 120px; }
+    .hero-sub { margin-top: 26px; }
+    .hero-desc { margin-top: 16px; line-height: 1.85; }
+    .hero-cta { margin-top: 26px; }
   }
 
   /* DRIP BAR */
@@ -661,9 +674,17 @@
      画数の多い漢字（依頼方法・納品など）が塗り潰れてしまうため400に固定する */
   .loader-text, .nav-logo, .hero-tagline, .section-label, .section-title,
   .stat-num, .gallery-card-name, .step-num, .step h3,
-  footer .logo-f, .marquee-item, .marquee-item-2,
-  .btn-primary, .btn-outline {
+  footer .logo-f, .marquee-item, .marquee-item-2 {
     font-weight: 400;
+  }
+
+  /* ボタンは読ませる要素。装飾フォントだと「依頼する」の漢字が潰れるので
+     可読性の高い丸ゴシックのボールドを使う */
+  .btn-primary, .btn-outline {
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: 0.1em;
   }
 
   /* SCROLL REVEAL */
@@ -1245,17 +1266,6 @@
   }
 
   /* SCROLL PROGRESS */
-  #scroll-progress {
-    position: fixed;
-    top: 0;
-    left: 0;
-    height: 3px;
-    background: linear-gradient(90deg, var(--blood), var(--pink), var(--purple));
-    z-index: 99999;
-    transition: width 0.1s ease;
-    box-shadow: 0 0 10px var(--pink);
-  }
-
   /* BACK TO TOP */
   #back-top {
     position: fixed;
@@ -1498,7 +1508,6 @@
 </div>
 
 <!-- SCROLL PROGRESS -->
-<div id="scroll-progress"></div>
 
 <!-- HORROR GRID BG -->
 <div class="horror-grid"></div>
@@ -1571,7 +1580,7 @@
   </div>
 
   <!-- Drip bottom of hero -->
-  <div class="drip-bar" id="hero-drips" style="position:absolute;bottom:-2px;left:0;right:0;z-index:10;">
+  <div class="drip-bar" id="hero-drips" style="position:absolute;bottom:-2px;left:0;right:0;z-index:1;">
     <div class="drip-bar__line" style="background:linear-gradient(90deg, transparent, #ff2d9b 20%, #b535f6 50%, #ff2d9b 80%, transparent);"></div>
   </div>
 </section>
@@ -2208,18 +2217,6 @@ generateDrips(document.getElementById('contact-drips'), purplePink, 20);
     });
   }, { threshold: 0.5 });
   countEls.forEach(el => observer.observe(el));
-})();
-
-// ========================
-// SCROLL PROGRESS BAR
-// ========================
-(function() {
-  const bar = document.getElementById('scroll-progress');
-  window.addEventListener('scroll', () => {
-    const total = document.documentElement.scrollHeight - window.innerHeight;
-    const pct = (window.scrollY / total) * 100;
-    bar.style.width = pct + '%';
-  });
 })();
 
 // ========================
