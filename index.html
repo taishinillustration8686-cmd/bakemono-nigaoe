@@ -141,7 +141,8 @@
     pointer-events: none;
     z-index: 99998;
     transform: translate(-50%, -50%);
-    transition: transform 0.06s ease;
+    /* transitionを入れると毎フレームの座標更新が60ms遅れて追従がもたつく。
+       クリック時の拡縮はJS側で滑らかに補間する */
     mix-blend-mode: screen;
     will-change: transform;
   }
@@ -155,7 +156,6 @@
     z-index: 99999;
     transform: translate(-50%, -50%);
     box-shadow: 0 0 12px var(--pink);
-    transition: transform 0.06s ease;
     will-change: transform;
   }
   #cursor-trail {
@@ -2001,11 +2001,12 @@
   // トレイルは lerp で遅れて追う
   let trailX = mouseX;
   let trailY = mouseY;
-  // クリック時のスケール
-  let dotScale = 1;
-  let cursorScale = 1;
+  // クリック時のスケール（目標値と、実際に描画している現在値）
+  let dotScale = 1,    curDotScale = 1;
+  let cursorScale = 1, curCursorScale = 1;
 
-  document.addEventListener('mousemove', (e) => {
+  // pointermove は mousemove より配信頻度が高く、追従の粒が細かくなる
+  document.addEventListener('pointermove', (e) => {
     mouseX = e.clientX;
     mouseY = e.clientY;
   }, { passive: true });
@@ -2014,14 +2015,18 @@
   document.addEventListener('mouseup',   () => { dotScale = 1.0; cursorScale = 1.0; });
 
   function rafLoop() {
-    // ドット・本体：即座に追従（transform で position を指定）
-    cursor.style.transform = `translate(calc(${mouseX}px - 50%), calc(${mouseY}px - 50%)) scale(${cursorScale})`;
-    dot.style.transform    = `translate(calc(${mouseX}px - 50%), calc(${mouseY}px - 50%)) scale(${dotScale})`;
+    // CSSのtransitionを外したぶん、拡縮はここで補間して滑らかにする
+    curCursorScale += (cursorScale - curCursorScale) * 0.25;
+    curDotScale    += (dotScale    - curDotScale)    * 0.25;
 
-    // トレイル：lerp 0.18 でなめらかに遅れる
-    trailX += (mouseX - trailX) * 0.18;
-    trailY += (mouseY - trailY) * 0.18;
-    trail.style.transform = `translate(calc(${trailX}px - 50%), calc(${trailY}px - 50%))`;
+    // トレイルはlerpでわざと遅れて追う（演出）
+    trailX += (mouseX - trailX) * 0.22;
+    trailY += (mouseY - trailY) * 0.22;
+
+    // translate3dでGPU合成に載せ、calcを挟まず直接座標を渡す
+    cursor.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%) scale(${curCursorScale})`;
+    dot.style.transform    = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%) scale(${curDotScale})`;
+    trail.style.transform  = `translate3d(${trailX}px, ${trailY}px, 0) translate(-50%, -50%)`;
 
     requestAnimationFrame(rafLoop);
   }
