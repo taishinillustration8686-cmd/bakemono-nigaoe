@@ -1771,8 +1771,24 @@
 (function() {
   // t:'img' = 静止画（一覧はthumb・拡大はfull）/ t:'vid' = 動画（元GIFを軽量化したもの）
   const img = n => ({ t:'img', thumb:`assets/${n}_thumb.webp`, full:`assets/${n}.webp` });
-  const vid = n => ({ t:'vid', poster:`assets/${n}_poster.webp`,
-                      webm:`assets/${n}.webm`, mp4:`assets/${n}.mp4` });
+  const vid = (n, mp4Only = false) => ({
+    t: 'vid', mp4: `assets/${n}.mp4`,
+    poster: mp4Only ? '' : `assets/${n}_poster.webp`,
+    webm: mp4Only ? null : `assets/${n}.webm`
+  });
+
+  function setVideoSources(video, work) {
+    video.replaceChildren();
+    if (work.poster) video.poster = work.poster;
+    else video.removeAttribute('poster');
+    for (const type of ['webm', 'mp4']) {
+      if (!work[type]) continue;
+      const source = document.createElement('source');
+      source.src = work[type];
+      source.type = `video/${type}`;
+      video.appendChild(source);
+    }
+  }
 
   const works = [
     img('work_01'), img('work_02'), img('work_03'), img('work_04'),
@@ -1783,22 +1799,19 @@
     img('work_16'), img('work_17'), img('work_18'), vid('work_19'),
     img('work_20'), img('work_21'), img('work_22'), img('work_23'), img('work_24'),
     img('work_25'), img('work_26'), img('work_27'),
+    vid('work_28', true), vid('work_29', true), vid('work_30', true),
+    vid('work_31', true), vid('work_32', true),
   ];
 
   // 静止画 / 動画をまとめて生成する。full=true でライトボックス用の高解像度
   function makeMedia(w, full) {
     if (w.t === 'vid') {
       const v = document.createElement('video');
-      v.poster = w.poster;
+      setVideoSources(v, w);
       v.muted = true; v.loop = true; v.playsInline = true;
       v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
       // 一覧では preload='none' にして、画面に入るまで通信を発生させない
       v.preload = full ? 'auto' : 'none';
-      [['webm','video/webm'], ['mp4','video/mp4']].forEach(([k, type]) => {
-        const s = document.createElement('source');
-        s.src = w[k]; s.type = type;
-        v.appendChild(s);
-      });
       return v;
     }
     const im = document.createElement('img');
@@ -1867,13 +1880,7 @@
     if (w.t === 'vid') {
       lbImg.style.display   = 'none';
       lbVideo.style.display = 'block';
-      lbVideo.poster = w.poster;
-      lbVideo.innerHTML = '';
-      [['webm','video/webm'], ['mp4','video/mp4']].forEach(([k, type]) => {
-        const s = document.createElement('source');
-        s.src = w[k]; s.type = type;
-        lbVideo.appendChild(s);
-      });
+      setVideoSources(lbVideo, w);
       lbVideo.load();
       lbVideo.play().catch(() => {});
     } else {
